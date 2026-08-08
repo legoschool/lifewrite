@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="description" content="일상 기록장 개인정보처리방침" />
+<meta name="theme-color" content="#4a6cf7" />
+<title>개인정보처리방침 · 일상 기록장</title>
+<style>
+  :root {
+    --bg:#f4f6fb; --card:#fff; --ink:#1f2430; --muted:#6b7280;
+    --brand:#4a6cf7; --brand-dark:#3b57d6; --line:#e5e8f0;
+    --shadow:0 2px 10px rgba(30,40,80,.07); --radius:14px;
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","맑은 고딕",system-ui,sans-serif;
+    font-size:16px; line-height:1.75;
+  }
+  header {
+    background:var(--brand); color:#fff; box-shadow:var(--shadow);
+  }
+  .header-inner {
+    max-width:720px; margin:0 auto; padding:.9rem 1.1rem;
+    display:flex; align-items:center; gap:.6rem;
+  }
+  header .logo { font-size:1.4rem; }
+  header h1 { margin:0; font-size:1.15rem; font-weight:800; }
+  main { max-width:720px; margin:0 auto; padding:1.6rem 1.1rem 4rem; }
+  .card {
+    background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:1.6rem 1.5rem; box-shadow:var(--shadow);
+  }
+  h2 { font-size:1.15rem; margin:1.8rem 0 .5rem; letter-spacing:-.01em; }
+  h2:first-of-type { margin-top:.3rem; }
+  p, li { color:#2b313d; }
+  .updated { color:var(--muted); font-size:.88rem; margin:.2rem 0 1.2rem; }
+  ul { padding-left:1.2rem; }
+  li { margin:.35rem 0; }
+  code {
+    font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.85em;
+    background:#f0f2f8; border:1px solid var(--line); padding:.08em .4em; border-radius:5px;
+  }
+  a { color:var(--brand-dark); }
+  .back {
+    display:inline-flex; align-items:center; gap:.4rem; margin-top:1.6rem;
+    color:var(--brand-dark); font-weight:700; text-decoration:none;
+  }
+  .note {
+    background:#eef2ff; border:1px solid #cfd9ff; border-radius:10px;
+    padding:.9rem 1rem; font-size:.92rem; margin:1rem 0;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <span class="logo" aria-hidden="true">🔒</span>
+    <h1>개인정보처리방침</h1>
+  </div>
+</header>
+<main>
+  <div class="card">
+    <p class="updated">최종 업데이트: 2026년 8월 8일</p>
+
+    <p>‘일상 기록장’(이하 “서비스”)은 이용자의 개인정보를 소중히 여기며, 아래와 같이 데이터를 처리합니다.
+    본 서비스는 <b>별도의 자체 서버를 운영하지 않는</b> 브라우저 기반 웹앱입니다.</p>
+
+    <h2>1. 수집·저장하는 정보</h2>
+    <ul>
+      <li>이용자가 직접 작성한 <b>제목·내용</b> 및 첨부한 <b>사진</b></li>
+      <li>구글 드라이브 연동 시, 저장 위치 표시를 위한 <b>구글 계정 이메일</b></li>
+    </ul>
+    <p>이름, 전화번호 등 별도의 개인정보를 요구하거나 수집하지 않습니다.</p>
+
+    <h2>2. 저장 위치</h2>
+    <ul>
+      <li><b>구글 로그인 전:</b> 사용 중인 <b>브라우저 내부 저장소(localStorage)</b>에만 저장됩니다.</li>
+      <li><b>구글 로그인 후:</b> 이용자 <b>본인의 구글 드라이브</b> <code>내 드라이브 › 일상 기록장</code> 폴더에 저장·동기화됩니다.</li>
+    </ul>
+    <div class="note">
+      데이터는 <b>이용자 본인의 기기와 본인의 구글 드라이브</b>에 저장되며, 서비스 운영자의 서버로 전송·보관되지 않습니다.
+    </div>
+
+    <h2>3. 구글 계정 권한(OAuth) 사용 범위</h2>
+    <p>서비스는 필요한 최소한의 권한만 요청합니다.</p>
+    <ul>
+      <li><code>openid</code>, <code>email</code> — 어느 계정에 저장되는지 표시하기 위한 계정 식별</li>
+      <li><code>drive.file</code> — <b>이 앱이 만든 파일에만</b> 접근합니다. 이용자의 다른 드라이브 파일은 읽거나 접근할 수 없습니다.</li>
+    </ul>
+
+    <h2>4. 제3자 제공 및 광고</h2>
+    <p>수집된 내용을 제3자에게 판매·제공하지 않으며, 광고나 추적 목적의 분석 도구를 사용하지 않습니다.
+    구글 로그인 및 드라이브 저장 기능은 이용자와 <b>Google</b> 간에 직접 처리되며, 이 경우
+    <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google 개인정보처리방침</a>이 함께 적용됩니다.</p>
+
+    <h2>5. 데이터 삭제 및 권한 철회</h2>
+    <ul>
+      <li>앱의 각 기록에서 <b>삭제</b> 버튼으로 개별 삭제할 수 있습니다.</li>
+      <li>구글 드라이브의 <code>일상 기록장</code> 폴더나 파일을 직접 삭제할 수 있습니다.</li>
+      <li>브라우저의 사이트 데이터 삭제로 기기 내 저장 내용을 지울 수 있습니다.</li>
+      <li>구글 계정에 부여한 접근 권한은
+        <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">Google 계정 › 보안 › 서드파티 액세스</a>에서 언제든 철회할 수 있습니다.</li>
+    </ul>
+
+    <h2>6. 문의</h2>
+    <p>개인정보 처리에 관한 문의는 서비스 운영자에게 연락해 주세요.
+    <br><span class="updated">문의 이메일: (운영자 이메일을 여기에 기입하세요)</span></p>
+
+    <h2>7. 변경 고지</h2>
+    <p>본 방침이 변경되는 경우, 이 페이지의 “최종 업데이트” 날짜를 갱신하여 안내합니다.</p>
+
+    <a class="back" href="./index.html">← 일상 기록장으로 돌아가기</a>
+  </div>
+</main>
+</body>
+</html>
