@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="description" content="간단한 일상 기록장 — 제목과 내용을 적어 저장하는 메모장" />
+<meta name="theme-color" content="#4a6cf7" />
+<title>일상 기록장</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --ink: #1f2430;
+    --ink-soft: #6b7280;
+    --brand: #4a6cf7;
+    --brand-dark: #3b57d6;
+    --line: #e5e8f0;
+    --danger: #e2483d;
+    --shadow: 0 2px 10px rgba(30, 40, 80, 0.07);
+    --radius: 14px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", "Nanum Gothic", sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  button { font-family: inherit; cursor: pointer; }
+
+  header {
+    background: var(--brand);
+    color: #fff;
+    box-shadow: var(--shadow);
+  }
+  .header-inner {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 1rem 1.1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  header .logo { font-size: 1.5rem; line-height: 1; }
+  header h1 { margin: 0; font-size: 1.2rem; font-weight: 800; letter-spacing: -0.02em; }
+
+  main {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 1.2rem 1.1rem 3rem;
+  }
+
+  /* 작성 폼 */
+  .editor {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.1rem 1.1rem 1.2rem;
+    box-shadow: var(--shadow);
+    margin-bottom: 1.6rem;
+  }
+  .field { margin-bottom: 0.85rem; }
+  .field:last-child { margin-bottom: 0; }
+  label {
+    display: block;
+    font-weight: 700;
+    font-size: 0.9rem;
+    margin-bottom: 0.4rem;
+  }
+  input#title, textarea#body {
+    width: 100%;
+    font-family: inherit;
+    font-size: 1rem;
+    color: var(--ink);
+    background: #fafbfe;
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    padding: 0.7rem 0.8rem;
+    line-height: 1.6;
+  }
+  input#title:focus, textarea#body:focus {
+    outline: none;
+    background: #fff;
+    border-color: var(--brand);
+    box-shadow: 0 0 0 3px rgba(74, 108, 247, 0.15);
+  }
+  textarea#body { min-height: 130px; resize: vertical; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border: none;
+    border-radius: 10px;
+    padding: 0.7rem 1.2rem;
+    font-size: 1rem;
+    font-weight: 700;
+    transition: background 0.15s ease, transform 0.06s ease;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary { background: var(--brand); color: #fff; width: 100%; }
+  .btn-primary:hover, .btn-primary:focus-visible { background: var(--brand-dark); outline: none; }
+  .btn-del {
+    background: transparent;
+    color: var(--danger);
+    border: 1.5px solid #f3c6c2;
+    padding: 0.4rem 0.85rem;
+    font-size: 0.85rem;
+    border-radius: 8px;
+  }
+  .btn-del:hover, .btn-del:focus-visible { background: #fdeceb; outline: none; }
+
+  /* 목록 */
+  .list-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin: 0 0.2rem 0.9rem;
+  }
+  .list-head h2 { margin: 0; font-size: 1.05rem; font-weight: 800; }
+  .list-head .count { font-size: 0.85rem; color: var(--ink-soft); }
+
+  .cards { display: flex; flex-direction: column; gap: 0.85rem; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1rem 1.1rem;
+    box-shadow: var(--shadow);
+  }
+  .card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .card h3 {
+    margin: 0;
+    font-size: 1.1rem;
+    letter-spacing: -0.01em;
+    word-break: break-word;
+  }
+  .card .body {
+    margin: 0.5rem 0 0.7rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: #333a48;
+  }
+  .card .date { font-size: 0.8rem; color: var(--ink-soft); }
+
+  .empty {
+    text-align: center;
+    color: var(--ink-soft);
+    padding: 2.5rem 1rem;
+  }
+  .empty .icon { font-size: 2.6rem; }
+  .empty p { margin: 0.6rem 0 0; }
+
+  /* 토스트 */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 1.5rem;
+    transform: translateX(-50%) translateY(20px);
+    background: #1f2430;
+    color: #fff;
+    padding: 0.7rem 1.2rem;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    box-shadow: var(--shadow);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    z-index: 50;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 480px) {
+    header h1 { font-size: 1.1rem; }
+    .card h3 { font-size: 1.05rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <span class="logo" aria-hidden="true">📝</span>
+    <h1>일상 기록장</h1>
+  </div>
+</header>
+
+<main>
+  <!-- 작성 폼 -->
+  <section class="editor" aria-label="새 기록 작성">
+    <div class="field">
+      <label for="title">제목</label>
+      <input type="text" id="title" placeholder="제목을 입력하세요" maxlength="120" />
+    </div>
+    <div class="field">
+      <label for="body">내용</label>
+      <textarea id="body" placeholder="오늘의 기록을 남겨 보세요"></textarea>
+    </div>
+    <div class="field">
+      <button class="btn btn-primary" id="saveBtn"><span aria-hidden="true">💾</span> 저장</button>
+    </div>
+  </section>
+
+  <!-- 목록 -->
+  <div class="list-head">
+    <h2>기록 목록</h2>
+    <span class="count" id="count"></span>
+  </div>
+  <div class="cards" id="cards"></div>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var STORE_KEY = "ilsang.notes.v1";
+
+  var $title = document.getElementById("title");
+  var $body = document.getElementById("body");
+  var $saveBtn = document.getElementById("saveBtn");
+  var $cards = document.getElementById("cards");
+  var $count = document.getElementById("count");
+  var $toast = document.getElementById("toast");
+
+  // ---- 저장소 ----
+  function load() {
+    try {
+      var arr = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+  function save(list) {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(list));
+      return true;
+    } catch (e) {
+      showToast("⚠️ 저장할 수 없습니다.");
+      return false;
+    }
+  }
+
+  var notes = load();
+
+  // ---- 유틸 ----
+  function escapeHtml(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function formatDate(ts) {
+    var d = new Date(ts);
+    if (isNaN(d.getTime())) return "";
+    var days = ["일", "월", "화", "수", "목", "금", "토"];
+    return d.getFullYear() + "년 " + (d.getMonth() + 1) + "월 " + d.getDate() +
+      "일 (" + days[d.getDay()] + ") " +
+      String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }
+
+  var toastTimer;
+  function showToast(msg) {
+    $toast.textContent = msg;
+    $toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { $toast.classList.remove("show"); }, 2200);
+  }
+
+  // ---- 렌더 ----
+  function render() {
+    $count.textContent = notes.length ? notes.length + "개" : "";
+    $cards.innerHTML = "";
+
+    if (!notes.length) {
+      $cards.innerHTML =
+        '<div class="empty">' +
+          '<div class="icon" aria-hidden="true">🗒️</div>' +
+          '<p>아직 기록이 없어요.<br>위에서 첫 기록을 남겨 보세요.</p>' +
+        '</div>';
+      return;
+    }
+
+    notes.forEach(function (n) {
+      var card = document.createElement("article");
+      card.className = "card";
+      card.innerHTML =
+        '<div class="card-top">' +
+          '<h3>' + escapeHtml(n.title) + '</h3>' +
+          '<button class="btn-del" type="button" aria-label="삭제">삭제</button>' +
+        '</div>' +
+        (n.body ? '<p class="body">' + escapeHtml(n.body) + '</p>' : '') +
+        '<div class="date">' + formatDate(n.createdAt) + '</div>';
+      card.querySelector(".btn-del").addEventListener("click", function () {
+        remove(n.id);
+      });
+      $cards.appendChild(card);
+    });
+  }
+
+  // ---- 동작 ----
+  function add() {
+    var title = $title.value.trim();
+    var body = $body.value.trim();
+    if (!title && !body) {
+      showToast("제목이나 내용을 입력해 주세요.");
+      $title.focus();
+      return;
+    }
+    notes.unshift({
+      id: "n" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      title: title || "(제목 없음)",
+      body: body,
+      createdAt: Date.now()
+    });
+    if (save(notes)) {
+      $title.value = "";
+      $body.value = "";
+      render();
+      showToast("💾 저장했습니다.");
+      $title.focus();
+    }
+  }
+
+  function remove(id) {
+    if (!confirm("이 기록을 삭제할까요?")) return;
+    notes = notes.filter(function (n) { return n.id !== id; });
+    save(notes);
+    render();
+    showToast("🗑️ 삭제했습니다.");
+  }
+
+  $saveBtn.addEventListener("click", add);
+  // 제목 칸에서 Enter 로 저장
+  $title.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); add(); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
