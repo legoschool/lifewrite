@@ -297,11 +297,20 @@
   /* =======================================================
      설정 & 저장소
      ======================================================= */
+  // ┌─────────────────────────────────────────────────────────────┐
+  // │  앱 소유자 설정: 여기에 구글 OAuth 클라이언트 ID를 한 번만 넣어   │
+  // │  두면, 방문자는 아무 설정 없이 '구글 로그인'만 하면 각자 자기      │
+  // │  구글 드라이브에 저장됩니다. (비워두면 사용자가 직접 입력)         │
+  // └─────────────────────────────────────────────────────────────┘
+  var OWNER_CLIENT_ID = ""; // 예: "1234-abcd.apps.googleusercontent.com"
+
   var STORE_KEY = "ilsang.notes.v2";
   var CID_KEY = "ilsang.googleClientId";
   var CONNECTED_KEY = "ilsang.driveConnected";
   var DRIVE_DATA_NAME = "일상기록장-data.json";
-  var SCOPE = "https://www.googleapis.com/auth/drive.file";
+  var DRIVE_FOLDER_NAME = "일상 기록장"; // 각자 드라이브에 이 폴더를 만들어 저장
+  // openid/email: 어느 계정에 저장되는지 표시용 · drive.file: 앱이 만든 파일만 접근
+  var SCOPE = "openid email https://www.googleapis.com/auth/drive.file";
 
   function $(id) { return document.getElementById(id); }
 
@@ -317,7 +326,9 @@
   }
 
   var notes = loadLocal();
-  var clientId = localStorage.getItem(CID_KEY) || "";
+  // 소유자가 심어둔 ID가 있으면 그것을 우선 사용(사용자는 입력 불필요)
+  var clientId = OWNER_CLIENT_ID || localStorage.getItem(CID_KEY) || "";
+  var ownerConfigured = !!OWNER_CLIENT_ID;
 
   /* =======================================================
      유틸
@@ -359,6 +370,8 @@
   var accessToken = null;
   var connected = false;
   var driveDataFileId = null;
+  var driveFolderId = null;
+  var userEmail = "";
   var photoUrlCache = {}; // fileId -> objectURL
 
   function gisReady() { return typeof google !== "undefined" && google.accounts && google.accounts.oauth2; }
@@ -400,6 +413,32 @@
     });
   }
 
+  // 로그인한 구글 계정 이메일 확인 (저장 위치 표시용)
+  function ensureAccount() {
+    return driveFetch("https://www.googleapis.com/oauth2/v3/userinfo")
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (info) { if (info && info.email) userEmail = info.email; })
+      .catch(function () {});
+  }
+
+  // 드라이브에 "일상 기록장" 폴더를 찾거나 새로 만든다
+  function findOrCreateFolder() {
+    if (driveFolderId) return Promise.resolve(driveFolderId);
+    var q = encodeURIComponent(
+      "name='" + DRIVE_FOLDER_NAME + "' and mimeType='application/vnd.google-apps.folder' and trashed=false");
+    return driveFetch("https://www.googleapis.com/drive/v3/files?q=" + q + "&spaces=drive&fields=files(id,name)")
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j.files && j.files.length) { driveFolderId = j.files[0].id; return driveFolderId; }
+        return driveFetch("https://www.googleapis.com/drive/v3/files?fields=id", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: DRIVE_FOLDER_NAME, mimeType: "application/vnd.google-apps.folder" })
+        }).then(function (r) { return r.json(); })
+          .then(function (f) { driveFolderId = f.id; return driveFolderId; });
+      });
+  }
+
   function findDataFile() {
     var q = encodeURIComponent("name='" + DRIVE_DATA_NAME + "' and trashed=false");
     return driveFetch("https://www.googleapis.com/drive/v3/files?q=" + q + "&spaces=drive&fields=files(id,name)")
@@ -415,6 +454,8 @@
     var delimiter = "\r\n--" + boundary + "\r\n";
     var closeDelim = "\r\n--" + boundary + "--";
     var metadata = fileId ? { name: name } : { name: name, mimeType: mimeType };
+    // 새로 만드는 파일은 "일상 기록장" 폴더 안에 저장
+    if (!fileId && driveFolderId) metadata.parents = [driveFolderId];
     var body =
       delimiter + "Content-Type: application/json; charset=UTF-8\r\n\r\n" +
       JSON.stringify(metadata) +
@@ -504,7 +545,10 @@
   // 전체 동기화: 대기 사진 업로드 → 데이터 저장 → 다시 로드 병합
   function syncAll() {
     showToast("☁️ 드라이브 동기화 중…");
-    return findDataFile()
+    return ensureAccount()
+      .then(function () { updateDriveUI(); })
+      .then(findOrCreateFolder)
+      .then(findDataFile)
       .then(loadDataFromDrive)
       .then(function (remote) {
         if (remote) { notes = mergeNotes(notes, remote); saveLocal(notes); render(); }
@@ -539,17 +583,30 @@
 
   function updateDriveUI() {
     var btn = $("driveBtn"), label = $("driveLabel");
-    if (connected) { btn.classList.add("connected"); label.textContent = "드라이브 연결됨"; }
-    else { btn.classList.remove("connected"); label.textContent = clientId ? "드라이브 연결" : "드라이브 설정"; }
+    if (connected) {
+      btn.classList.add("connected");
+      label.textContent = userEmail ? "연결됨" : "드라이브 연결됨";
+    } else {
+      btn.classList.remove("connected");
+      // 소유자가 ID를 심어두면 사용자는 그냥 '구글 로그인'만
+      label.textContent = clientId ? "구글 로그인" : "드라이브 설정";
+    }
     renderBanner();
   }
 
   /* =======================================================
-     배너
+     배너 — "어디에 저장되는지"를 분명히 안내
      ======================================================= */
   function renderBanner() {
     var area = $("bannerArea");
-    if (!clientId) {
+    if (connected) {
+      area.innerHTML =
+        '<div class="banner info"><span class="b-icon">☁️</span><div>' +
+        (userEmail ? '<b>' + escapeHtml(userEmail) + '</b> 계정의 ' : '내 ') +
+        '구글 드라이브 <b>[내 드라이브 › ' + escapeHtml(DRIVE_FOLDER_NAME) + ']</b> 폴더에 ' +
+        '글과 사진이 저장됩니다.</div></div>';
+    } else if (!clientId) {
+      // 소유자가 아직 ID를 안 넣었고, 사용자도 입력 안 한 상태
       area.innerHTML =
         '<div class="banner setup"><span class="b-icon">☁️</span><div>' +
         '사진과 글을 <b>구글 드라이브</b>에 저장하려면 처음 한 번 설정이 필요합니다. ' +
@@ -557,13 +614,13 @@
         '<span style="font-size:0.85rem;">설정 전에도 이 기기에는 저장되며, 사진도 첨부할 수 있어요.</span>' +
         '</div></div>';
       var bs = $("bannerSetup"); if (bs) bs.addEventListener("click", openSetup);
-    } else if (!connected) {
+    } else {
+      // ID는 준비됨 → 로그인만 하면 각자 자기 드라이브에 저장
       area.innerHTML =
         '<div class="banner info"><span class="b-icon">🔌</span><div>' +
-        '드라이브가 아직 연결되지 않았습니다. 오른쪽 위 <b>드라이브 연결</b>을 누르면 ' +
-        '구글 로그인 후 글·사진이 드라이브에 저장됩니다.</div></div>';
-    } else {
-      area.innerHTML = "";
+        '오른쪽 위 <b>구글 로그인</b>을 누르면, <b>로그인한 본인 계정의 구글 드라이브</b>에 ' +
+        '글·사진이 저장됩니다. (별도 링크 입력 불필요) 로그인 전에는 이 기기에만 저장돼요.' +
+        '</div></div>';
     }
   }
 
