@@ -463,7 +463,11 @@
       });
   }
 
-  function uploadFile(name, mimeType, payload, isBase64, fileId) {
+  // mediaType 을 따로 주면 파일의 목표 형식(mimeType)과 업로드 본문 형식(mediaType)을
+  // 다르게 지정할 수 있습니다. 예: 구글 문서로 변환 저장(mimeType=google-apps.document,
+  // mediaType=text/plain).
+  function uploadFile(name, mimeType, payload, isBase64, fileId, mediaType) {
+    mediaType = mediaType || mimeType;
     var boundary = "lifewriteboundary" + Math.random().toString(36).slice(2);
     var delimiter = "\r\n--" + boundary + "\r\n";
     var closeDelim = "\r\n--" + boundary + "--";
@@ -473,7 +477,7 @@
     var body =
       delimiter + "Content-Type: application/json; charset=UTF-8\r\n\r\n" +
       JSON.stringify(metadata) +
-      delimiter + "Content-Type: " + mimeType + "\r\n" +
+      delimiter + "Content-Type: " + mediaType + "\r\n" +
       (isBase64 ? "Content-Transfer-Encoding: base64\r\n" : "") + "\r\n" +
       payload + closeDelim;
     var method = fileId ? "PATCH" : "POST";
@@ -492,6 +496,8 @@
       return {
         id: n.id, title: n.title, body: n.body,
         createdAt: n.createdAt, updatedAt: n.updatedAt,
+        docId: n.docId || null,
+        mdId: n.mdId || null,
         photos: (n.photos || []).filter(function (p) { return p.fileId; })
           .map(function (p) { return { fileId: p.fileId, name: p.name, mime: p.mime }; })
       };
@@ -502,6 +508,80 @@
       : uploadFile(DRIVE_DATA_NAME, "application/json", content, false, null)
           .then(function (r) { if (r && r.id) driveDataFileId = r.id; return r; });
     return p;
+  }
+
+  // ===== 글 → 구글 문서(Google Docs) =====
+  function buildDocText(n) {
+    var lines = [];
+    lines.push(n.title || "(제목 없음)");
+    lines.push("작성: " + formatDate(n.createdAt));
+    lines.push("");
+    lines.push(n.body || "");
+    var cnt = (n.photos || []).length;
+    if (cnt) { lines.push(""); lines.push("[첨부 사진 " + cnt + "장 — 앱에서 볼 수 있습니다]"); }
+    return lines.join("\n");
+  }
+
+  // 텍스트를 업로드하면서 구글 문서로 변환해 새 문서를 만든다
+  function createDoc(n) {
+    var name = (n.title && n.title.trim()) ? n.title.trim() : ("일상기록 " + formatDate(n.createdAt));
+    return uploadFile(name, "application/vnd.google-apps.document",
+      buildDocText(n), false, null, "text/plain")
+      .then(function (r) { if (r && r.id) n.docId = r.id; return r; });
+  }
+
+  // 아직 문서가 없는 글에 대해 구글 문서를 생성
+  function uploadPendingDocs() {
+    var jobs = [];
+    notes.forEach(function (n) {
+      if (!n.docId) jobs.push(createDoc(n).catch(function (e) { console.warn("문서 생성 실패", e); }));
+    });
+    return Promise.all(jobs);
+  }
+
+  // ===== 글 → 마크다운(.md) 파일 (LLM 위키/RAG 대비) =====
+  function isoDate(ts) { try { return new Date(ts).toISOString(); } catch (e) { return ""; } }
+  function yamlStr(s) { return '"' + String(s == null ? "" : s).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"'; }
+
+  function buildMarkdown(n) {
+    var photos = (n.photos || [])
+      .map(function (p) { return p.name || (p.fileId ? ("photo-" + p.fileId) : ""); })
+      .filter(Boolean);
+    var fm = [
+      "---",
+      "id: " + n.id,
+      "title: " + yamlStr(n.title),
+      "created: " + isoDate(n.createdAt),
+      "updated: " + isoDate(n.updatedAt || n.createdAt),
+      "photos: [" + photos.map(yamlStr).join(", ") + "]",
+      "---",
+      ""
+    ];
+    return fm.join("\n") + (n.body || "") + "\n";
+  }
+
+  function createMarkdown(n) {
+    var base = (n.title && n.title.trim()) ? n.title.trim() : ("일상기록 " + formatDate(n.createdAt));
+    var name = base.replace(/[\/\\]/g, "_") + ".md";
+    return uploadFile(name, "text/markdown", buildMarkdown(n), false, null)
+      .then(function (r) { if (r && r.id) n.mdId = r.id; return r; });
+  }
+
+  function uploadPendingMds() {
+    var jobs = [];
+    notes.forEach(function (n) {
+      if (!n.mdId) jobs.push(createMarkdown(n).catch(function (e) { console.warn("md 생성 실패", e); }));
+    });
+    return Promise.all(jobs);
+  }
+
+  function trashFile(id) {
+    if (!id) return Promise.resolve();
+    return driveFetch("https://www.googleapis.com/drive/v3/files/" + id, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ trashed: true })
+    }).catch(function () {});
   }
 
   function loadDataFromDrive() {
@@ -568,6 +648,8 @@
         if (remote) { notes = mergeNotes(notes, remote); saveLocal(notes); render(); }
       })
       .then(uploadPendingPhotos)
+      .then(uploadPendingDocs)
+      .then(uploadPendingMds)
       .then(saveDataToDrive)
       .then(function () {
         saveLocal(notes); render();
@@ -757,10 +839,23 @@
 
   function removeNote(id) {
     if (!confirm("이 기록을 삭제할까요?")) return;
+    var gone = notes.filter(function (n) { return n.id === id; })[0];
     notes = notes.filter(function (n) { return n.id !== id; });
     saveLocal(notes); render();
-    if (connected) { saveDataToDrive().then(function(){ showToast("🗑️ 삭제(드라이브 반영)했습니다."); }); }
-    else { showToast("🗑️ 삭제했습니다."); }
+    if (connected) {
+      // 드라이브의 문서·사진 파일도 휴지통으로 이동한 뒤 목록 반영
+      var jobs = [];
+      if (gone) {
+        if (gone.docId) jobs.push(trashFile(gone.docId));
+        if (gone.mdId) jobs.push(trashFile(gone.mdId));
+        (gone.photos || []).forEach(function (p) { if (p.fileId) jobs.push(trashFile(p.fileId)); });
+      }
+      Promise.all(jobs).then(saveDataToDrive).then(function () {
+        showToast("🗑️ 삭제(드라이브 반영)했습니다.");
+      });
+    } else {
+      showToast("🗑️ 삭제했습니다.");
+    }
   }
 
   /* =======================================================
