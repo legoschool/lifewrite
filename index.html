@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="description" content="LifeWrite — 질문을 따라 나의 인생 이야기를 기록하는 자서전 쓰기 도우미" />
+<meta name="theme-color" content="#7a5c3e" />
+<title>LifeWrite · 나의 인생 이야기</title>
+<style>
+  /* ===== 기본 설정 (시니어 친화: 큰 글씨, 높은 대비, 넉넉한 여백) ===== */
+  :root {
+    --font-scale: 1;          /* 글씨 크기 조절 (A- / A / A+) */
+    --bg: #f6f1e7;            /* 따뜻한 종이색 배경 */
+    --paper: #fffdf8;         /* 카드/종이 */
+    --ink: #2b2620;           /* 본문 글자 */
+    --ink-soft: #6b6157;      /* 보조 글자 */
+    --brand: #7a5c3e;         /* 브랜드(고동/세피아) */
+    --brand-dark: #5f472f;
+    --accent: #b07d46;
+    --line: #e4d9c6;
+    --danger: #b23b3b;
+    --shadow: 0 4px 14px rgba(80, 60, 30, 0.10);
+    --radius: 16px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", "Nanum Gothic", sans-serif;
+    /* 기준 글씨를 크게 잡고, 사용자가 조절 가능 */
+    font-size: calc(20px * var(--font-scale));
+    line-height: 1.7;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  button {
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  /* 스크린리더 전용 */
+  .sr-only {
+    position: absolute; width: 1px; height: 1px;
+    padding: 0; margin: -1px; overflow: hidden;
+    clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+  }
+
+  /* ===== 상단 헤더 ===== */
+  header.app-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--brand);
+    color: #fff;
+    box-shadow: var(--shadow);
+  }
+  .header-inner {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 0.8rem 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    background: none;
+    border: none;
+    color: #fff;
+    padding: 0.3rem 0.4rem;
+    border-radius: 12px;
+  }
+  .brand .logo {
+    font-size: 1.7em;
+    line-height: 1;
+  }
+  .brand .title {
+    font-size: 1.15em;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .brand .subtitle {
+    display: block;
+    font-size: 0.62em;
+    font-weight: 500;
+    opacity: 0.9;
+    letter-spacing: 0;
+  }
+
+  /* 글씨 크기 조절 */
+  .font-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    background: rgba(255,255,255,0.15);
+    padding: 0.25rem;
+    border-radius: 999px;
+  }
+  .font-controls button {
+    background: transparent;
+    color: #fff;
+    border: none;
+    width: 2.1em;
+    height: 2.1em;
+    border-radius: 999px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .font-controls button:hover,
+  .font-controls button:focus-visible {
+    background: rgba(255,255,255,0.25);
+    outline: none;
+  }
+  .font-controls .fs-sm { font-size: 0.8em; }
+  .font-controls .fs-md { font-size: 1em; }
+  .font-controls .fs-lg { font-size: 1.25em; }
+
+  /* ===== 메인 영역 ===== */
+  main {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 1.25rem 1rem 5rem;
+  }
+
+  .view { display: none; }
+  .view.active { display: block; animation: fade 0.25s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px);} to {opacity:1; transform:none;} }
+
+  h1.page-title {
+    font-size: 1.55em;
+    font-weight: 800;
+    margin: 0.2rem 0 0.2rem;
+    letter-spacing: -0.02em;
+  }
+  p.page-desc {
+    color: var(--ink-soft);
+    margin: 0 0 1.4rem;
+    font-size: 0.95em;
+  }
+
+  /* ===== 홈: 안내 배너 ===== */
+  .hero {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.5rem 1.4rem;
+    box-shadow: var(--shadow);
+    margin-bottom: 1.6rem;
+  }
+  .hero h1 {
+    margin: 0 0 0.5rem;
+    font-size: 1.5em;
+    letter-spacing: -0.02em;
+  }
+  .hero p {
+    margin: 0 0 1.1rem;
+    color: var(--ink-soft);
+    font-size: 0.98em;
+  }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 0.7rem; }
+
+  /* ===== 버튼 ===== */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 2px solid transparent;
+    border-radius: 999px;
+    padding: 0.7em 1.3em;
+    font-size: 1em;
+    font-weight: 700;
+    text-decoration: none;
+    transition: transform 0.06s ease, background 0.15s ease, box-shadow 0.15s ease;
+    min-height: 2.9em;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary {
+    background: var(--brand);
+    color: #fff;
+    box-shadow: var(--shadow);
+  }
+  .btn-primary:hover, .btn-primary:focus-visible { background: var(--brand-dark); outline: none; }
+  .btn-outline {
+    background: var(--paper);
+    color: var(--brand-dark);
+    border-color: var(--line);
+  }
+  .btn-outline:hover, .btn-outline:focus-visible { border-color: var(--accent); outline: none; }
+  .btn-ghost {
+    background: transparent;
+    color: var(--brand-dark);
+    border-color: transparent;
+    padding: 0.6em 0.9em;
+  }
+  .btn-ghost:hover, .btn-ghost:focus-visible { background: rgba(122,92,62,0.08); outline: none; }
+  .btn-danger {
+    background: var(--paper);
+    color: var(--danger);
+    border-color: #e8c9c9;
+  }
+  .btn-danger:hover, .btn-danger:focus-visible { background: #fbeaea; outline: none; }
+  .btn-block { width: 100%; }
+
+  /* ===== 주제 카테고리 카드 ===== */
+  .section-label {
+    font-size: 1.15em;
+    font-weight: 800;
+    margin: 1.8rem 0 0.9rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .category-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 0.9rem;
+  }
+  .category-card {
+    text-align: left;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.2rem 1.2rem;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    transition: transform 0.08s ease, border-color 0.15s ease;
+  }
+  .category-card:hover, .category-card:focus-visible {
+    transform: translateY(-2px);
+    border-color: var(--accent);
+    outline: none;
+  }
+  .category-card .cat-icon { font-size: 2em; line-height: 1; }
+  .category-card .cat-name { font-size: 1.1em; font-weight: 800; }
+  .category-card .cat-meta { font-size: 0.82em; color: var(--ink-soft); }
+
+  /* ===== 질문 목록 ===== */
+  .back-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
+  .question-list { display: flex; flex-direction: column; gap: 0.8rem; }
+  .question-card {
+    text-align: left;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-left: 6px solid var(--accent);
+    border-radius: 12px;
+    padding: 1.1rem 1.2rem;
+    box-shadow: var(--shadow);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    width: 100%;
+    transition: transform 0.08s ease, border-color 0.15s ease;
+  }
+  .question-card:hover, .question-card:focus-visible {
+    transform: translateY(-2px);
+    border-left-color: var(--brand);
+    outline: none;
+  }
+  .question-card .q-text { font-size: 1.05em; font-weight: 600; line-height: 1.5; }
+  .question-card .q-status {
+    flex-shrink: 0;
+    font-size: 0.78em;
+    font-weight: 700;
+    padding: 0.25em 0.7em;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .q-status.done { background: #e3efe0; color: #3d6b34; }
+  .q-status.todo { background: #f0e7d6; color: var(--brand-dark); }
+
+  /* ===== 글쓰기 ===== */
+  .write-prompt {
+    background: #f3ead9;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 1rem 1.2rem;
+    margin-bottom: 1rem;
+  }
+  .write-prompt .wp-cat { font-size: 0.8em; font-weight: 700; color: var(--accent); }
+  .write-prompt .wp-q { font-size: 1.15em; font-weight: 700; margin-top: 0.2rem; line-height: 1.5; }
+
+  .field-label {
+    display: block;
+    font-weight: 700;
+    margin: 0 0 0.4rem;
+    font-size: 0.95em;
+  }
+  input.text-input, textarea.text-area {
+    width: 100%;
+    font-family: inherit;
+    font-size: 1em;
+    color: var(--ink);
+    background: var(--paper);
+    border: 2px solid var(--line);
+    border-radius: 12px;
+    padding: 0.8rem 0.9rem;
+    line-height: 1.7;
+  }
+  input.text-input:focus, textarea.text-area:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(176,125,70,0.18);
+  }
+  textarea.text-area {
+    min-height: 44vh;
+    resize: vertical;
+  }
+  .field-row { margin-bottom: 1.1rem; }
+
+  .write-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin: 0.4rem 0 1.2rem;
+    color: var(--ink-soft);
+    font-size: 0.85em;
+  }
+  .save-status { font-weight: 700; }
+  .save-status.saved { color: #3d6b34; }
+  .save-status.unsaved { color: var(--accent); }
+
+  .write-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.7rem;
+  }
+  .write-actions .btn { flex: 1 1 auto; }
+
+  /* ===== 내 기록 목록 ===== */
+  .list-toolbar {
+    display: flex;
+    gap: 0.6rem;
+    margin-bottom: 1.2rem;
+    flex-wrap: wrap;
+  }
+  .search-box {
+    flex: 1 1 220px;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: var(--paper);
+    border: 2px solid var(--line);
+    border-radius: 999px;
+    padding: 0.15rem 0.9rem;
+  }
+  .search-box input {
+    flex: 1;
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 0.95em;
+    color: var(--ink);
+    padding: 0.55rem 0;
+  }
+  .search-box input:focus { outline: none; }
+
+  .entry-list { display: flex; flex-direction: column; gap: 0.9rem; }
+  .entry-card {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.1rem 1.2rem;
+    box-shadow: var(--shadow);
+  }
+  .entry-card .entry-cat {
+    font-size: 0.78em; font-weight: 700; color: var(--accent);
+  }
+  .entry-card h3 {
+    margin: 0.15rem 0 0.3rem;
+    font-size: 1.15em;
+    letter-spacing: -0.01em;
+  }
+  .entry-card .entry-preview {
+    color: var(--ink-soft);
+    font-size: 0.92em;
+    margin: 0 0 0.7rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .entry-card .entry-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .entry-card .entry-date { font-size: 0.8em; color: var(--ink-soft); }
+  .entry-card .entry-btns { display: flex; gap: 0.4rem; }
+  .entry-btns .btn { padding: 0.45em 0.9em; min-height: auto; font-size: 0.85em; }
+
+  /* ===== 읽기 화면 ===== */
+  .reader {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.6rem 1.5rem;
+    box-shadow: var(--shadow);
+  }
+  .reader .reader-cat { font-size: 0.82em; font-weight: 700; color: var(--accent); }
+  .reader h2 { margin: 0.2rem 0 0.2rem; font-size: 1.5em; letter-spacing: -0.02em; }
+  .reader .reader-q {
+    color: var(--ink-soft);
+    font-style: italic;
+    border-left: 4px solid var(--line);
+    padding-left: 0.8rem;
+    margin: 0.9rem 0 1.2rem;
+    font-size: 0.95em;
+  }
+  .reader .reader-date { color: var(--ink-soft); font-size: 0.82em; margin-bottom: 1.2rem; }
+  .reader .reader-body {
+    white-space: pre-wrap;
+    word-break: break-word;
+    line-height: 1.9;
+    font-size: 1.05em;
+  }
+
+  /* ===== 빈 상태 ===== */
+  .empty-state {
+    text-align: center;
+    padding: 3rem 1.5rem;
+    color: var(--ink-soft);
+  }
+  .empty-state .es-icon { font-size: 3em; }
+  .empty-state p { margin: 0.6rem 0 1.2rem; font-size: 1.02em; }
+
+  /* ===== 하단 탭 네비게이션 (모바일 친화) ===== */
+  nav.tabbar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    z-index: 20;
+    background: var(--paper);
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -3px 12px rgba(80,60,30,0.08);
+    display: flex;
+    justify-content: center;
+  }
+  .tabbar-inner {
+    width: 100%;
+    max-width: 860px;
+    display: flex;
+  }
+  .tab {
+    flex: 1;
+    background: none;
+    border: none;
+    padding: 0.55rem 0.3rem calc(0.55rem + env(safe-area-inset-bottom, 0px));
+    color: var(--ink-soft);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.15rem;
+    font-size: 0.72em;
+    font-weight: 700;
+  }
+  .tab .tab-icon { font-size: 1.7em; line-height: 1; }
+  .tab.active { color: var(--brand); }
+  .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+  /* ===== 토스트 알림 ===== */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 5.5rem;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--ink);
+    color: #fff;
+    padding: 0.8rem 1.3rem;
+    border-radius: 999px;
+    font-size: 0.9em;
+    font-weight: 600;
+    box-shadow: var(--shadow);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    z-index: 50;
+    max-width: 90vw;
+    text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ===== 확인 모달 ===== */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(43,38,32,0.5);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 1.2rem;
+    z-index: 60;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: var(--paper);
+    border-radius: var(--radius);
+    padding: 1.6rem 1.5rem;
+    max-width: 420px;
+    width: 100%;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.25);
+  }
+  .modal h3 { margin: 0 0 0.6rem; font-size: 1.25em; }
+  .modal p { margin: 0 0 1.4rem; color: var(--ink-soft); }
+  .modal-actions { display: flex; gap: 0.7rem; justify-content: flex-end; }
+
+  /* ===== 반응형 ===== */
+  @media (max-width: 560px) {
+    .brand .subtitle { display: none; }
+    .hero { padding: 1.2rem 1.1rem; }
+    h1.page-title { font-size: 1.35em; }
+    textarea.text-area { min-height: 40vh; }
+    .write-actions .btn { flex: 1 1 100%; }
+  }
+  @media (max-width: 360px) {
+    .brand .title { font-size: 1em; }
+  }
+
+  /* 프린트: 읽기 화면만 깔끔히 */
+  @media print {
+    header.app-header, nav.tabbar, .back-bar, .toast { display: none !important; }
+    .reader { box-shadow: none; border: none; }
+    body { background: #fff; }
+  }
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="header-inner">
+    <button class="brand" id="brandHome" aria-label="LifeWrite 홈으로">
+      <span class="logo" aria-hidden="true">📖</span>
+      <span class="title">LifeWrite<span class="subtitle">나의 인생 이야기</span></span>
+    </button>
+    <div class="font-controls" role="group" aria-label="글씨 크기 조절">
+      <button class="fs-sm" data-fs="0.9" aria-label="글씨 작게">가</button>
+      <button class="fs-md" data-fs="1" aria-label="글씨 보통">가</button>
+      <button class="fs-lg" data-fs="1.15" aria-label="글씨 크게">가</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- ===== 홈 화면 ===== -->
+  <section id="view-home" class="view active" aria-labelledby="homeHeading">
+    <div class="hero">
+      <h1 id="homeHeading">당신의 이야기는 소중합니다</h1>
+      <p>살아온 이야기를 한 편씩 글로 남겨 보세요. 아래 질문을 하나 고르면, 그 질문에 답하듯 편안하게 쓰시면 됩니다. 작성한 글은 이 기기에 안전하게 저장됩니다.</p>
+      <div class="hero-actions">
+        <button class="btn btn-primary" id="btnFreeWrite"><span aria-hidden="true">✍️</span> 자유롭게 쓰기</button>
+        <button class="btn btn-outline" id="btnGoList"><span aria-hidden="true">📚</span> 내가 쓴 글 보기</button>
+      </div>
+    </div>
+
+    <div class="section-label"><span aria-hidden="true">🗂️</span> 주제를 골라 시작해 보세요</div>
+    <p class="page-desc">관심 있는 주제를 누르면 그에 맞는 질문들이 나옵니다.</p>
+    <div class="category-grid" id="categoryGrid"></div>
+  </section>
+
+  <!-- ===== 질문 목록 화면 ===== -->
+  <section id="view-questions" class="view" aria-labelledby="qHeading">
+    <div class="back-bar">
+      <button class="btn btn-ghost" data-goto="home"><span aria-hidden="true">←</span> 주제 목록</button>
+    </div>
+    <h1 class="page-title" id="qHeading"></h1>
+    <p class="page-desc" id="qDesc">마음에 드는 질문을 하나 골라 이야기를 시작해 보세요.</p>
+    <div class="question-list" id="questionList"></div>
+  </section>
+
+  <!-- ===== 글쓰기 화면 ===== -->
+  <section id="view-write" class="view" aria-labelledby="writeHeading">
+    <div class="back-bar">
+      <button class="btn btn-ghost" id="btnWriteBack"><span aria-hidden="true">←</span> 뒤로</button>
+    </div>
+    <h1 class="page-title" id="writeHeading">이야기 쓰기</h1>
+
+    <div class="write-prompt" id="writePrompt">
+      <div class="wp-cat" id="wpCat"></div>
+      <div class="wp-q" id="wpQuestion"></div>
+    </div>
+
+    <div class="field-row">
+      <label class="field-label" for="entryTitle">제목</label>
+      <input class="text-input" type="text" id="entryTitle" placeholder="글의 제목을 적어 주세요" maxlength="120" />
+    </div>
+
+    <div class="field-row">
+      <label class="field-label" for="entryBody">내용</label>
+      <textarea class="text-area" id="entryBody" placeholder="여기에 이야기를 적어 주세요. 자동으로 저장됩니다."></textarea>
+    </div>
+
+    <div class="write-meta">
+      <span id="charCount">0자</span>
+      <span class="save-status" id="saveStatus"></span>
+    </div>
+
+    <div class="write-actions">
+      <button class="btn btn-primary" id="btnSave"><span aria-hidden="true">💾</span> 저장하기</button>
+      <button class="btn btn-danger" id="btnDeleteWrite"><span aria-hidden="true">🗑️</span> 삭제</button>
+    </div>
+  </section>
+
+  <!-- ===== 내 기록 목록 화면 ===== -->
+  <section id="view-list" class="view" aria-labelledby="listHeading">
+    <h1 class="page-title" id="listHeading">내가 쓴 글</h1>
+    <p class="page-desc" id="listCount"></p>
+
+    <div class="list-toolbar">
+      <label class="search-box">
+        <span aria-hidden="true">🔍</span>
+        <input type="search" id="searchInput" placeholder="글 제목·내용 검색" aria-label="내 글 검색" />
+      </label>
+      <button class="btn btn-outline" id="btnExport"><span aria-hidden="true">⬇️</span> 백업 저장</button>
+    </div>
+
+    <div class="entry-list" id="entryList"></div>
+  </section>
+
+  <!-- ===== 읽기 화면 ===== -->
+  <section id="view-read" class="view" aria-labelledby="readHeading">
+    <div class="back-bar">
+      <button class="btn btn-ghost" data-goto="list"><span aria-hidden="true">←</span> 목록으로</button>
+    </div>
+    <div class="reader">
+      <div class="reader-cat" id="readCat"></div>
+      <h2 id="readHeading"></h2>
+      <div class="reader-q" id="readQ"></div>
+      <div class="reader-date" id="readDate"></div>
+      <div class="reader-body" id="readBody"></div>
+    </div>
+    <div class="write-actions" style="margin-top:1.2rem;">
+      <button class="btn btn-primary" id="btnEditRead"><span aria-hidden="true">✏️</span> 고쳐 쓰기</button>
+      <button class="btn btn-outline" id="btnPrintRead"><span aria-hidden="true">🖨️</span> 인쇄 / PDF</button>
+    </div>
+  </section>
+</main>
+
+<!-- ===== 하단 탭 ===== -->
+<nav class="tabbar" aria-label="주요 메뉴">
+  <div class="tabbar-inner">
+    <button class="tab active" data-goto="home"><span class="tab-icon" aria-hidden="true">🏠</span>홈</button>
+    <button class="tab" id="tabWrite"><span class="tab-icon" aria-hidden="true">✍️</span>쓰기</button>
+    <button class="tab" data-goto="list"><span class="tab-icon" aria-hidden="true">📚</span>내 글</button>
+  </div>
+</nav>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- 확인 모달 -->
+<div class="modal-overlay" id="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal">
+    <h3 id="modalTitle">확인</h3>
+    <p id="modalMsg"></p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="modalCancel">취소</button>
+      <button class="btn btn-danger" id="modalConfirm">삭제</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* =========================================================
+     데이터: 주제 카테고리와 질문 (인생 단계별)
+     ========================================================= */
+  var CATEGORIES = [
+    {
+      id: "childhood", icon: "🧸", name: "어린 시절",
+      desc: "태어나 자란 곳, 어린 날의 기억",
+      questions: [
+        "어릴 적 살던 동네와 집은 어떤 모습이었나요?",
+        "가장 오래된 기억은 무엇인가요?",
+        "어린 시절 가장 좋아하던 놀이나 장난감은 무엇이었나요?",
+        "어릴 때 나는 어떤 아이였나요?",
+        "잊지 못할 어린 시절의 명절이나 생일이 있나요?"
+      ]
+    },
+    {
+      id: "family", icon: "👨‍👩‍👧", name: "가족",
+      desc: "부모님, 형제자매, 나의 뿌리",
+      questions: [
+        "부모님은 어떤 분이셨나요? 가장 기억에 남는 모습은요?",
+        "형제자매와의 잊지 못할 추억이 있나요?",
+        "우리 집안에 전해 내려오는 이야기가 있나요?",
+        "부모님께 배운 가장 소중한 가르침은 무엇인가요?",
+        "가족과 함께한 가장 행복했던 순간은 언제였나요?"
+      ]
+    },
+    {
+      id: "school", icon: "🎒", name: "학창 시절",
+      desc: "배움, 친구, 선생님",
+      questions: [
+        "학창 시절 가장 친했던 친구는 누구였나요?",
+        "기억에 남는 선생님이 있다면 어떤 분인가요?",
+        "학교 다닐 때 가장 좋아하던 과목이나 활동은 무엇이었나요?",
+        "학창 시절 가장 자랑스러웠던 일은 무엇인가요?",
+        "그 시절로 돌아간다면 하고 싶은 일이 있나요?"
+      ]
+    },
+    {
+      id: "youth", icon: "🌸", name: "청춘과 사랑",
+      desc: "젊은 날, 만남과 설렘",
+      questions: [
+        "젊은 시절의 나는 어떤 꿈을 꾸었나요?",
+        "첫사랑, 혹은 잊지 못할 만남이 있었나요?",
+        "배우자(또는 소중한 사람)와 처음 만난 순간은 어땠나요?",
+        "젊은 날 가장 무모하지만 행복했던 도전은 무엇인가요?",
+        "그 시절 즐겨 듣던 노래나 유행이 있었나요?"
+      ]
+    },
+    {
+      id: "work", icon: "💼", name: "일과 직업",
+      desc: "생업, 보람, 땀의 시간",
+      questions: [
+        "처음 시작한 일(직업)은 무엇이었나요?",
+        "일하면서 가장 보람을 느꼈던 순간은 언제인가요?",
+        "직장이나 일터에서 만난 잊지 못할 사람이 있나요?",
+        "일하며 겪은 가장 큰 어려움과 그것을 이겨낸 방법은요?",
+        "지금 돌아보면, 나의 일은 나에게 어떤 의미였나요?"
+      ]
+    },
+    {
+      id: "marriage", icon: "💍", name: "결혼과 자녀",
+      desc: "가정을 이루고 키운 시간",
+      questions: [
+        "결혼을 결심하게 된 계기는 무엇이었나요?",
+        "결혼식 날의 기억을 들려주세요.",
+        "자녀가 태어났을 때의 마음은 어땠나요?",
+        "아이를 키우며 가장 행복했던, 또 힘들었던 순간은요?",
+        "가족에게 꼭 전하고 싶은 말이 있다면 무엇인가요?"
+      ]
+    },
+    {
+      id: "trials", icon: "🌧️", name: "인생의 고비",
+      desc: "견뎌낸 어려움과 성장",
+      questions: [
+        "인생에서 가장 힘들었던 시기는 언제였나요?",
+        "그 어려움을 어떻게 이겨냈나요?",
+        "가장 큰 상실이나 이별의 경험이 있었나요?",
+        "돌아보면 그 고비가 나에게 무엇을 가르쳐 주었나요?",
+        "지금 힘든 사람에게 해주고 싶은 말이 있나요?"
+      ]
+    },
+    {
+      id: "now", icon: "🌳", name: "지금의 나",
+      desc: "오늘의 일상과 마음",
+      questions: [
+        "요즘 나의 하루는 어떻게 흘러가나요?",
+        "지금 가장 감사한 것은 무엇인가요?",
+        "요즘 새로 배우거나 즐기는 것이 있나요?",
+        "나이 들며 알게 된 삶의 지혜가 있다면요?",
+        "지금 이 순간, 나 자신에게 해주고 싶은 말은 무엇인가요?"
+      ]
+    },
+    {
+      id: "legacy", icon: "💌", name: "남기고 싶은 말",
+      desc: "사랑하는 이들에게 전하는 이야기",
+      questions: [
+        "내 삶에서 가장 자랑스러운 일은 무엇인가요?",
+        "다시 태어난다면 꼭 해보고 싶은 일은요?",
+        "사랑하는 사람들에게 어떤 사람으로 기억되고 싶나요?",
+        "후손에게 꼭 남기고 싶은 한마디는 무엇인가요?",
+        "나의 인생을 한 문장으로 표현한다면요?"
+      ]
+    }
+  ];
+
+  var FREE_TOPIC = {
+    id: "free", icon: "✍️", name: "자유 주제",
+    question: "오늘 남기고 싶은 이야기를 자유롭게 적어 보세요."
+  };
+
+  /* =========================================================
+     저장소 (localStorage)
+     ========================================================= */
+  var STORE_KEY = "lifewrite.entries.v1";
+  var PREF_KEY = "lifewrite.prefs.v1";
+
+  function loadEntries() {
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) {
+      console.warn("기록을 불러오지 못했습니다.", e);
+      return [];
+    }
+  }
+  function saveEntries(list) {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(list));
+      return true;
+    } catch (e) {
+      console.error("저장 실패", e);
+      showToast("⚠️ 저장 공간이 부족하거나 저장할 수 없습니다.");
+      return false;
+    }
+  }
+  function loadPrefs() {
+    try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; }
+    catch (e) { return {}; }
+  }
+  function savePrefs(p) {
+    try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch (e) {}
+  }
+
+  var entries = loadEntries();
+
+  /* =========================================================
+     유틸
+     ========================================================= */
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function el(id) { return document.getElementById(id); }
+
+  function uid() {
+    return "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  function escapeHtml(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function formatDate(ts) {
+    var d = new Date(ts);
+    if (isNaN(d.getTime())) return "";
+    var days = ["일","월","화","수","목","금","토"];
+    return d.getFullYear() + "년 " + (d.getMonth() + 1) + "월 " + d.getDate() +
+      "일 (" + days[d.getDay()] + ") " +
+      String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }
+
+  function categoryName(id) {
+    if (id === "free") return "자유 주제";
+    for (var i = 0; i < CATEGORIES.length; i++) {
+      if (CATEGORIES[i].id === id) return CATEGORIES[i].name;
+    }
+    return "기타";
+  }
+
+  var toastTimer;
+  function showToast(msg) {
+    var t = el("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2400);
+  }
+
+  /* =========================================================
+     확인 모달
+     ========================================================= */
+  var modalResolver = null;
+  function confirmDialog(title, msg, confirmLabel) {
+    return new Promise(function (resolve) {
+      el("modalTitle").textContent = title;
+      el("modalMsg").textContent = msg;
+      el("modalConfirm").textContent = confirmLabel || "삭제";
+      el("modalOverlay").classList.add("show");
+      modalResolver = resolve;
+    });
+  }
+  function closeModal(result) {
+    el("modalOverlay").classList.remove("show");
+    if (modalResolver) { modalResolver(result); modalResolver = null; }
+  }
+  el("modalConfirm").addEventListener("click", function () { closeModal(true); });
+  el("modalCancel").addEventListener("click", function () { closeModal(false); });
+  el("modalOverlay").addEventListener("click", function (e) {
+    if (e.target === el("modalOverlay")) closeModal(false);
+  });
+
+  /* =========================================================
+     화면 전환
+     ========================================================= */
+  var VIEWS = ["home", "questions", "write", "list", "read"];
+  function showView(name) {
+    VIEWS.forEach(function (v) {
+      el("view-" + v).classList.toggle("active", v === name);
+    });
+    // 탭 활성화 표시
+    var tabName = (name === "questions" || name === "read") ?
+      (name === "read" ? "list" : "home") : name;
+    document.querySelectorAll(".tab").forEach(function (tab) {
+      var goto = tab.getAttribute("data-goto");
+      tab.classList.toggle("active", goto === tabName);
+    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  document.querySelectorAll("[data-goto]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var target = b.getAttribute("data-goto");
+      if (target === "list") renderList();
+      if (target === "home") renderHome();
+      showView(target);
+    });
+  });
+
+  el("brandHome").addEventListener("click", function () { renderHome(); showView("home"); });
+
+  el("tabWrite").addEventListener("click", function () {
+    startWrite({ category: "free", question: FREE_TOPIC.question });
+  });
+
+  /* =========================================================
+     홈: 카테고리 렌더
+     ========================================================= */
+  function renderHome() {
+    var grid = el("categoryGrid");
+    grid.innerHTML = "";
+    CATEGORIES.forEach(function (cat) {
+      var count = entries.filter(function (e) { return e.category === cat.id; }).length;
+      var card = document.createElement("button");
+      card.className = "category-card";
+      card.setAttribute("type", "button");
+      card.innerHTML =
+        '<span class="cat-icon" aria-hidden="true">' + cat.icon + '</span>' +
+        '<span class="cat-name">' + escapeHtml(cat.name) + '</span>' +
+        '<span class="cat-meta">' + escapeHtml(cat.desc) + '</span>' +
+        '<span class="cat-meta">질문 ' + cat.questions.length + '개' +
+          (count ? ' · 내 글 ' + count + '편' : '') + '</span>';
+      card.addEventListener("click", function () { renderQuestions(cat); });
+      grid.appendChild(card);
+    });
+  }
+
+  /* =========================================================
+     질문 목록 렌더
+     ========================================================= */
+  function renderQuestions(cat) {
+    el("qHeading").textContent = cat.icon + " " + cat.name;
+    var listEl = el("questionList");
+    listEl.innerHTML = "";
+    cat.questions.forEach(function (q) {
+      var answered = entries.some(function (e) {
+        return e.category === cat.id && e.question === q;
+      });
+      var btn = document.createElement("button");
+      btn.className = "question-card";
+      btn.setAttribute("type", "button");
+      btn.innerHTML =
+        '<span class="q-text">' + escapeHtml(q) + '</span>' +
+        '<span class="q-status ' + (answered ? "done" : "todo") + '">' +
+          (answered ? "✓ 작성함" : "쓰기") + '</span>';
+      btn.addEventListener("click", function () {
+        startWrite({ category: cat.id, question: q });
+      });
+      listEl.appendChild(btn);
+    });
+    showView("questions");
+  }
+
+  /* =========================================================
+     글쓰기
+     ========================================================= */
+  var currentEntry = null;      // 편집 중인 항목(신규면 null 로 시작 후 첫 저장 시 생성)
+  var writeContext = null;      // { category, question }
+  var dirty = false;
+  var autosaveTimer = null;
+
+  function startWrite(ctx, existing) {
+    writeContext = ctx;
+    currentEntry = existing || null;
+
+    el("wpCat").textContent = categoryName(ctx.category);
+    el("wpQuestion").textContent = ctx.question || FREE_TOPIC.question;
+
+    if (existing) {
+      el("entryTitle").value = existing.title || "";
+      el("entryBody").value = existing.body || "";
+      el("writeHeading").textContent = "고쳐 쓰기";
+      el("btnDeleteWrite").style.display = "";
+    } else {
+      el("entryTitle").value = "";
+      el("entryBody").value = "";
+      el("writeHeading").textContent = "이야기 쓰기";
+      el("btnDeleteWrite").style.display = "none";
+    }
+    dirty = false;
+    updateCharCount();
+    setSaveStatus(existing ? "저장됨" : "");
+    showView("write");
+    setTimeout(function () { el("entryBody").focus(); }, 200);
+  }
+
+  function updateCharCount() {
+    var len = el("entryBody").value.length;
+    el("charCount").textContent = len.toLocaleString("ko-KR") + "자";
+  }
+
+  function setSaveStatus(text, cls) {
+    var s = el("saveStatus");
+    s.textContent = text || "";
+    s.className = "save-status" + (cls ? " " + cls : "");
+  }
+
+  function commitEntry(silent) {
+    var title = el("entryTitle").value.trim();
+    var body = el("entryBody").value;
+
+    if (!title && !body.trim()) {
+      // 아무 내용도 없으면 저장하지 않음
+      return false;
+    }
+    if (!title) {
+      // 제목이 없으면 본문 첫 줄 또는 질문으로 자동 생성
+      var firstLine = body.trim().split(/\n/)[0].slice(0, 30);
+      title = firstLine || (writeContext.question || "제목 없음").slice(0, 30);
+    }
+
+    var now = Date.now();
+    if (currentEntry) {
+      currentEntry.title = title;
+      currentEntry.body = body;
+      currentEntry.updatedAt = now;
+    } else {
+      currentEntry = {
+        id: uid(),
+        category: writeContext.category,
+        question: writeContext.question || "",
+        title: title,
+        body: body,
+        createdAt: now,
+        updatedAt: now
+      };
+      entries.unshift(currentEntry);
+    }
+    var ok = saveEntries(entries);
+    if (ok) {
+      dirty = false;
+      setSaveStatus("저장됨", "saved");
+      if (!silent) showToast("💾 저장했습니다.");
+    }
+    return ok;
+  }
+
+  el("entryBody").addEventListener("input", function () {
+    dirty = true;
+    updateCharCount();
+    setSaveStatus("작성 중…", "unsaved");
+    // 자동 저장 (2초 후)
+    clearTimeout(autosaveTimer);
+    autosaveTimer = setTimeout(function () {
+      if (dirty) commitEntry(true);
+    }, 2000);
+  });
+  el("entryTitle").addEventListener("input", function () {
+    dirty = true;
+    setSaveStatus("작성 중…", "unsaved");
+    clearTimeout(autosaveTimer);
+    autosaveTimer = setTimeout(function () {
+      if (dirty) commitEntry(true);
+    }, 2000);
+  });
+
+  el("btnSave").addEventListener("click", function () {
+    clearTimeout(autosaveTimer);
+    var hasContent = el("entryTitle").value.trim() || el("entryBody").value.trim();
+    if (!hasContent) {
+      showToast("내용을 입력해 주세요.");
+      el("entryBody").focus();
+      return;
+    }
+    if (commitEntry(false)) {
+      renderList();
+      showView("list");
+    }
+  });
+
+  el("btnDeleteWrite").addEventListener("click", function () {
+    if (!currentEntry) { showView("home"); return; }
+    confirmDialog("글을 삭제할까요?", "이 글을 삭제하면 되돌릴 수 없습니다.", "삭제")
+      .then(function (yes) {
+        if (yes) {
+          deleteEntry(currentEntry.id, true);
+          renderList();
+          showView("list");
+        }
+      });
+  });
+
+  el("btnWriteBack").addEventListener("click", function () {
+    clearTimeout(autosaveTimer);
+    if (dirty && (el("entryTitle").value.trim() || el("entryBody").value.trim())) {
+      commitEntry(true);
+      showToast("💾 자동 저장했습니다.");
+    }
+    if (writeContext && writeContext.category !== "free" && !currentEntry) {
+      var cat = CATEGORIES.filter(function (c) { return c.id === writeContext.category; })[0];
+      if (cat) { renderQuestions(cat); return; }
+    }
+    renderHome();
+    showView("home");
+  });
+
+  el("btnFreeWrite").addEventListener("click", function () {
+    startWrite({ category: "free", question: FREE_TOPIC.question });
+  });
+  el("btnGoList").addEventListener("click", function () {
+    renderList(); showView("list");
+  });
+
+  /* =========================================================
+     내 글 목록
+     ========================================================= */
+  function deleteEntry(id, silent) {
+    entries = entries.filter(function (e) { return e.id !== id; });
+    saveEntries(entries);
+    if (!silent) showToast("🗑️ 삭제했습니다.");
+  }
+
+  function renderList(filter) {
+    var q = (filter != null ? filter : el("searchInput").value || "").trim().toLowerCase();
+    var listEl = el("entryList");
+    listEl.innerHTML = "";
+
+    el("listCount").textContent = entries.length
+      ? "지금까지 " + entries.length + "편의 이야기를 남기셨어요."
+      : "";
+
+    var filtered = entries.filter(function (e) {
+      if (!q) return true;
+      return (e.title || "").toLowerCase().indexOf(q) >= 0 ||
+             (e.body || "").toLowerCase().indexOf(q) >= 0 ||
+             (e.question || "").toLowerCase().indexOf(q) >= 0;
+    });
+
+    if (!filtered.length) {
+      listEl.innerHTML =
+        '<div class="empty-state">' +
+          '<div class="es-icon" aria-hidden="true">' + (entries.length ? "🔍" : "📝") + '</div>' +
+          '<p>' + (entries.length
+            ? "검색 결과가 없습니다."
+            : "아직 작성한 글이 없어요.<br>질문을 골라 첫 이야기를 시작해 보세요.") + '</p>' +
+          (entries.length ? "" :
+            '<button class="btn btn-primary" id="emptyStart">✍️ 지금 쓰기</button>') +
+        '</div>';
+      var es = el("emptyStart");
+      if (es) es.addEventListener("click", function () { renderHome(); showView("home"); });
+      return;
+    }
+
+    // 최근 수정 순 정렬
+    filtered.sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
+
+    filtered.forEach(function (e) {
+      var preview = (e.body || "").replace(/\s+/g, " ").trim().slice(0, 100);
+      var card = document.createElement("article");
+      card.className = "entry-card";
+      card.innerHTML =
+        '<div class="entry-cat">' + escapeHtml(categoryName(e.category)) + '</div>' +
+        '<h3>' + escapeHtml(e.title || "제목 없음") + '</h3>' +
+        '<p class="entry-preview">' + (preview ? escapeHtml(preview) : "<em>내용 없음</em>") + '</p>' +
+        '<div class="entry-foot">' +
+          '<span class="entry-date">' + formatDate(e.updatedAt || e.createdAt) + '</span>' +
+          '<span class="entry-btns">' +
+            '<button class="btn btn-outline" data-act="read">읽기</button>' +
+            '<button class="btn btn-outline" data-act="edit">고치기</button>' +
+            '<button class="btn btn-danger" data-act="del">삭제</button>' +
+          '</span>' +
+        '</div>';
+      card.querySelector('[data-act="read"]').addEventListener("click", function () { openReader(e.id); });
+      card.querySelector('[data-act="edit"]').addEventListener("click", function () { editEntry(e.id); });
+      card.querySelector('[data-act="del"]').addEventListener("click", function () {
+        confirmDialog("글을 삭제할까요?", '"' + (e.title || "제목 없음") + '" 글을 삭제합니다. 되돌릴 수 없습니다.', "삭제")
+          .then(function (yes) { if (yes) { deleteEntry(e.id); renderList(); renderHome(); } });
+      });
+      listEl.appendChild(card);
+    });
+  }
+
+  el("searchInput").addEventListener("input", function () { renderList(); });
+
+  function findEntry(id) {
+    return entries.filter(function (e) { return e.id === id; })[0];
+  }
+
+  function editEntry(id) {
+    var e = findEntry(id);
+    if (!e) return;
+    startWrite({ category: e.category, question: e.question }, e);
+  }
+
+  /* =========================================================
+     읽기 화면
+     ========================================================= */
+  var readingId = null;
+  function openReader(id) {
+    var e = findEntry(id);
+    if (!e) return;
+    readingId = id;
+    el("readCat").textContent = categoryName(e.category);
+    el("readHeading").textContent = e.title || "제목 없음";
+    if (e.question) {
+      el("readQ").style.display = "";
+      el("readQ").textContent = "질문 · " + e.question;
+    } else {
+      el("readQ").style.display = "none";
+    }
+    el("readDate").textContent = "작성: " + formatDate(e.createdAt) +
+      (e.updatedAt && e.updatedAt !== e.createdAt ? "  ·  수정: " + formatDate(e.updatedAt) : "");
+    el("readBody").textContent = e.body || "";
+    showView("read");
+  }
+  el("btnEditRead").addEventListener("click", function () {
+    if (readingId) editEntry(readingId);
+  });
+  el("btnPrintRead").addEventListener("click", function () { window.print(); });
+
+  /* =========================================================
+     백업 저장 (텍스트 파일 내보내기)
+     ========================================================= */
+  el("btnExport").addEventListener("click", function () {
+    if (!entries.length) { showToast("내보낼 글이 없습니다."); return; }
+    var lines = ["나의 인생 이야기 — LifeWrite 백업", "총 " + entries.length + "편", ""];
+    var sorted = entries.slice().sort(function (a, b) {
+      return (a.createdAt || 0) - (b.createdAt || 0);
+    });
+    sorted.forEach(function (e, i) {
+      lines.push("═══════════════════════════════════");
+      lines.push("[" + (i + 1) + "] " + (e.title || "제목 없음"));
+      lines.push("주제: " + categoryName(e.category));
+      if (e.question) lines.push("질문: " + e.question);
+      lines.push("작성: " + formatDate(e.createdAt));
+      lines.push("");
+      lines.push(e.body || "");
+      lines.push("");
+    });
+    var blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "LifeWrite_나의이야기.txt";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    showToast("⬇️ 백업 파일을 저장했습니다.");
+  });
+
+  /* =========================================================
+     글씨 크기 조절
+     ========================================================= */
+  function applyFontScale(scale) {
+    document.documentElement.style.setProperty("--font-scale", scale);
+    var prefs = loadPrefs();
+    prefs.fontScale = scale;
+    savePrefs(prefs);
+  }
+  document.querySelectorAll(".font-controls button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      applyFontScale(parseFloat(b.getAttribute("data-fs")));
+    });
+  });
+
+  /* =========================================================
+     초기화
+     ========================================================= */
+  function init() {
+    var prefs = loadPrefs();
+    if (prefs.fontScale) {
+      document.documentElement.style.setProperty("--font-scale", prefs.fontScale);
+    }
+    renderHome();
+    showView("home");
+  }
+
+  // 페이지 이탈 시 미저장 내용 자동 저장
+  window.addEventListener("beforeunload", function () {
+    if (dirty && (el("entryTitle").value.trim() || el("entryBody").value.trim())) {
+      commitEntry(true);
+    }
+  });
+
+  init();
+})();
+</script>
+</body>
+</html>
