@@ -497,6 +497,7 @@
         id: n.id, title: n.title, body: n.body,
         createdAt: n.createdAt, updatedAt: n.updatedAt,
         docId: n.docId || null,
+        mdId: n.mdId || null,
         photos: (n.photos || []).filter(function (p) { return p.fileId; })
           .map(function (p) { return { fileId: p.fileId, name: p.name, mime: p.mime }; })
       };
@@ -534,6 +535,42 @@
     var jobs = [];
     notes.forEach(function (n) {
       if (!n.docId) jobs.push(createDoc(n).catch(function (e) { console.warn("문서 생성 실패", e); }));
+    });
+    return Promise.all(jobs);
+  }
+
+  // ===== 글 → 마크다운(.md) 파일 (LLM 위키/RAG 대비) =====
+  function isoDate(ts) { try { return new Date(ts).toISOString(); } catch (e) { return ""; } }
+  function yamlStr(s) { return '"' + String(s == null ? "" : s).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"'; }
+
+  function buildMarkdown(n) {
+    var photos = (n.photos || [])
+      .map(function (p) { return p.name || (p.fileId ? ("photo-" + p.fileId) : ""); })
+      .filter(Boolean);
+    var fm = [
+      "---",
+      "id: " + n.id,
+      "title: " + yamlStr(n.title),
+      "created: " + isoDate(n.createdAt),
+      "updated: " + isoDate(n.updatedAt || n.createdAt),
+      "photos: [" + photos.map(yamlStr).join(", ") + "]",
+      "---",
+      ""
+    ];
+    return fm.join("\n") + (n.body || "") + "\n";
+  }
+
+  function createMarkdown(n) {
+    var base = (n.title && n.title.trim()) ? n.title.trim() : ("일상기록 " + formatDate(n.createdAt));
+    var name = base.replace(/[\/\\]/g, "_") + ".md";
+    return uploadFile(name, "text/markdown", buildMarkdown(n), false, null)
+      .then(function (r) { if (r && r.id) n.mdId = r.id; return r; });
+  }
+
+  function uploadPendingMds() {
+    var jobs = [];
+    notes.forEach(function (n) {
+      if (!n.mdId) jobs.push(createMarkdown(n).catch(function (e) { console.warn("md 생성 실패", e); }));
     });
     return Promise.all(jobs);
   }
@@ -612,6 +649,7 @@
       })
       .then(uploadPendingPhotos)
       .then(uploadPendingDocs)
+      .then(uploadPendingMds)
       .then(saveDataToDrive)
       .then(function () {
         saveLocal(notes); render();
@@ -809,6 +847,7 @@
       var jobs = [];
       if (gone) {
         if (gone.docId) jobs.push(trashFile(gone.docId));
+        if (gone.mdId) jobs.push(trashFile(gone.mdId));
         (gone.photos || []).forEach(function (p) { if (p.fileId) jobs.push(trashFile(p.fileId)); });
       }
       Promise.all(jobs).then(saveDataToDrive).then(function () {
