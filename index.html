@@ -3,9 +3,11 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="description" content="간단한 일상 기록장 — 제목과 내용을 적어 저장하는 메모장" />
+<meta name="description" content="사진과 글을 구글 드라이브에 저장하는 일상 기록장" />
 <meta name="theme-color" content="#4a6cf7" />
-<title>일상 기록장</title>
+<title>일상 기록장 · 구글 드라이브 연동</title>
+<!-- 구글 로그인(Google Identity Services) -->
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
   :root {
     --bg: #f4f6fb;
@@ -16,177 +18,195 @@
     --brand-dark: #3b57d6;
     --line: #e5e8f0;
     --danger: #e2483d;
+    --ok: #1a9e5f;
+    --warn: #b8860b;
     --shadow: 0 2px 10px rgba(30, 40, 80, 0.07);
     --radius: 14px;
   }
-
   * { box-sizing: border-box; }
-
   body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--ink);
+    margin: 0; background: var(--bg); color: var(--ink);
     font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", "Nanum Gothic", sans-serif;
-    font-size: 16px;
-    line-height: 1.6;
-    -webkit-text-size-adjust: 100%;
+    font-size: 16px; line-height: 1.6; -webkit-text-size-adjust: 100%;
   }
-
   button { font-family: inherit; cursor: pointer; }
 
   header {
-    background: var(--brand);
-    color: #fff;
-    box-shadow: var(--shadow);
+    background: var(--brand); color: #fff; box-shadow: var(--shadow);
+    position: sticky; top: 0; z-index: 20;
   }
   .header-inner {
-    max-width: 680px;
-    margin: 0 auto;
-    padding: 1rem 1.1rem;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
+    max-width: 680px; margin: 0 auto; padding: 0.85rem 1.1rem;
+    display: flex; align-items: center; gap: 0.6rem;
   }
   header .logo { font-size: 1.5rem; line-height: 1; }
-  header h1 { margin: 0; font-size: 1.2rem; font-weight: 800; letter-spacing: -0.02em; }
+  header h1 { margin: 0; font-size: 1.15rem; font-weight: 800; letter-spacing: -0.02em; flex: 1; }
 
-  main {
-    max-width: 680px;
-    margin: 0 auto;
-    padding: 1.2rem 1.1rem 3rem;
+  .drive-btn {
+    display: inline-flex; align-items: center; gap: 0.35rem;
+    background: rgba(255,255,255,0.16); color: #fff; border: none;
+    padding: 0.45rem 0.8rem; border-radius: 999px; font-size: 0.82rem; font-weight: 700;
+    white-space: nowrap;
+  }
+  .drive-btn:hover, .drive-btn:focus-visible { background: rgba(255,255,255,0.28); outline: none; }
+  .drive-btn .dot { width: 8px; height: 8px; border-radius: 50%; background: #ffd23f; }
+  .drive-btn.connected .dot { background: #57e389; }
+
+  main { max-width: 680px; margin: 0 auto; padding: 1rem 1.1rem 3rem; }
+
+  /* 상태 배너 */
+  .banner {
+    border-radius: var(--radius); padding: 0.85rem 1rem; margin-bottom: 1.2rem;
+    font-size: 0.9rem; display: flex; gap: 0.6rem; align-items: flex-start;
+  }
+  .banner.setup { background: #fff7e6; border: 1px solid #f3e2b8; color: #7a5b00; }
+  .banner.info  { background: #eaf1ff; border: 1px solid #cfddff; color: #29457a; }
+  .banner .b-icon { font-size: 1.1rem; line-height: 1.4; }
+  .banner button.link {
+    background: none; border: none; color: var(--brand-dark); font-weight: 800;
+    text-decoration: underline; padding: 0; font-size: 0.9rem; cursor: pointer;
   }
 
-  /* 작성 폼 */
   .editor {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 1.1rem 1.1rem 1.2rem;
-    box-shadow: var(--shadow);
-    margin-bottom: 1.6rem;
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 1.1rem; box-shadow: var(--shadow); margin-bottom: 1.6rem;
   }
   .field { margin-bottom: 0.85rem; }
   .field:last-child { margin-bottom: 0; }
-  label {
-    display: block;
-    font-weight: 700;
-    font-size: 0.9rem;
-    margin-bottom: 0.4rem;
-  }
+  label { display: block; font-weight: 700; font-size: 0.9rem; margin-bottom: 0.4rem; }
   input#title, textarea#body {
-    width: 100%;
-    font-family: inherit;
-    font-size: 1rem;
-    color: var(--ink);
-    background: #fafbfe;
-    border: 1.5px solid var(--line);
-    border-radius: 10px;
-    padding: 0.7rem 0.8rem;
-    line-height: 1.6;
+    width: 100%; font-family: inherit; font-size: 1rem; color: var(--ink);
+    background: #fafbfe; border: 1.5px solid var(--line); border-radius: 10px;
+    padding: 0.7rem 0.8rem; line-height: 1.6;
   }
   input#title:focus, textarea#body:focus {
-    outline: none;
-    background: #fff;
-    border-color: var(--brand);
-    box-shadow: 0 0 0 3px rgba(74, 108, 247, 0.15);
+    outline: none; background: #fff; border-color: var(--brand);
+    box-shadow: 0 0 0 3px rgba(74,108,247,0.15);
   }
-  textarea#body { min-height: 130px; resize: vertical; }
+  textarea#body { min-height: 120px; resize: vertical; }
+
+  /* 사진 첨부 */
+  .photo-add {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    background: #eef2ff; color: var(--brand-dark); border: 1.5px dashed #b9c6f7;
+    padding: 0.6rem 1rem; border-radius: 10px; font-weight: 700; font-size: 0.9rem;
+  }
+  .photo-add:hover { background: #e3ebff; }
+  .thumbs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.7rem; }
+  .thumb {
+    position: relative; width: 74px; height: 74px; border-radius: 8px; overflow: hidden;
+    border: 1px solid var(--line); background: #f0f2f8;
+  }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb .rm {
+    position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; border-radius: 50%;
+    background: rgba(0,0,0,0.6); color: #fff; border: none; font-size: 0.8rem; line-height: 20px;
+    padding: 0; text-align: center;
+  }
 
   .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.4rem;
-    border: none;
-    border-radius: 10px;
-    padding: 0.7rem 1.2rem;
-    font-size: 1rem;
-    font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+    border: none; border-radius: 10px; padding: 0.7rem 1.2rem; font-size: 1rem; font-weight: 700;
     transition: background 0.15s ease, transform 0.06s ease;
   }
   .btn:active { transform: translateY(1px); }
   .btn-primary { background: var(--brand); color: #fff; width: 100%; }
   .btn-primary:hover, .btn-primary:focus-visible { background: var(--brand-dark); outline: none; }
+  .btn-primary:disabled { background: #a9b6e8; cursor: default; }
   .btn-del {
-    background: transparent;
-    color: var(--danger);
-    border: 1.5px solid #f3c6c2;
-    padding: 0.4rem 0.85rem;
-    font-size: 0.85rem;
-    border-radius: 8px;
+    background: transparent; color: var(--danger); border: 1.5px solid #f3c6c2;
+    padding: 0.4rem 0.85rem; font-size: 0.85rem; border-radius: 8px;
   }
   .btn-del:hover, .btn-del:focus-visible { background: #fdeceb; outline: none; }
+  .btn-ghost { background: #eef1f6; color: var(--ink); }
 
-  /* 목록 */
   .list-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    margin: 0 0.2rem 0.9rem;
+    display: flex; align-items: baseline; justify-content: space-between; margin: 0 0.2rem 0.9rem;
   }
   .list-head h2 { margin: 0; font-size: 1.05rem; font-weight: 800; }
   .list-head .count { font-size: 0.85rem; color: var(--ink-soft); }
 
   .cards { display: flex; flex-direction: column; gap: 0.85rem; }
-
   .card {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 1rem 1.1rem;
-    box-shadow: var(--shadow);
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 1rem 1.1rem; box-shadow: var(--shadow);
   }
-  .card-top {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.75rem;
+  .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
+  .card h3 { margin: 0; font-size: 1.1rem; letter-spacing: -0.01em; word-break: break-word; }
+  .card .body { margin: 0.5rem 0 0.6rem; white-space: pre-wrap; word-break: break-word; color: #333a48; }
+  .card .card-photos { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0.3rem 0 0.7rem; }
+  .card .card-photos img {
+    width: 88px; height: 88px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line);
+    background: #eef0f6; cursor: pointer;
   }
-  .card h3 {
-    margin: 0;
-    font-size: 1.1rem;
-    letter-spacing: -0.01em;
-    word-break: break-word;
+  .card .card-photos .loading {
+    width: 88px; height: 88px; border-radius: 8px; border: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: center; color: var(--ink-soft);
+    font-size: 0.75rem; background: #f4f6fb;
   }
-  .card .body {
-    margin: 0.5rem 0 0.7rem;
-    white-space: pre-wrap;
-    word-break: break-word;
-    color: #333a48;
-  }
+  .card .foot { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
   .card .date { font-size: 0.8rem; color: var(--ink-soft); }
+  .card .sync-badge { font-size: 0.72rem; font-weight: 700; padding: 0.1rem 0.5rem; border-radius: 999px; }
+  .sync-badge.synced { background: #e4f6ec; color: var(--ok); }
+  .sync-badge.local  { background: #fff1cf; color: var(--warn); }
 
-  .empty {
-    text-align: center;
-    color: var(--ink-soft);
-    padding: 2.5rem 1rem;
-  }
+  .empty { text-align: center; color: var(--ink-soft); padding: 2.5rem 1rem; }
   .empty .icon { font-size: 2.6rem; }
   .empty p { margin: 0.6rem 0 0; }
 
-  /* 토스트 */
   .toast {
-    position: fixed;
-    left: 50%;
-    bottom: 1.5rem;
-    transform: translateX(-50%) translateY(20px);
-    background: #1f2430;
-    color: #fff;
-    padding: 0.7rem 1.2rem;
-    border-radius: 999px;
-    font-size: 0.9rem;
-    font-weight: 600;
-    box-shadow: var(--shadow);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.25s ease, transform 0.25s ease;
-    z-index: 50;
+    position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%) translateY(20px);
+    background: #1f2430; color: #fff; padding: 0.7rem 1.2rem; border-radius: 999px;
+    font-size: 0.9rem; font-weight: 600; box-shadow: var(--shadow);
+    opacity: 0; pointer-events: none; transition: opacity 0.25s ease, transform 0.25s ease;
+    z-index: 50; max-width: 90vw; text-align: center;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
+  /* 모달 */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(31,36,48,0.55); display: none;
+    align-items: center; justify-content: center; padding: 1.1rem; z-index: 60;
+  }
+  .overlay.show { display: flex; }
+  .modal {
+    background: var(--card); border-radius: var(--radius); padding: 1.4rem 1.3rem;
+    max-width: 520px; width: 100%; box-shadow: 0 10px 40px rgba(0,0,0,0.25);
+    max-height: 88vh; overflow-y: auto;
+  }
+  .modal h3 { margin: 0 0 0.8rem; font-size: 1.2rem; }
+  .modal ol { padding-left: 1.2rem; margin: 0 0 1rem; }
+  .modal li { margin-bottom: 0.55rem; font-size: 0.92rem; }
+  .modal code {
+    background: #f0f2f8; padding: 0.1rem 0.35rem; border-radius: 5px;
+    font-size: 0.85em; word-break: break-all;
+  }
+  .modal input.cid {
+    width: 100%; font-family: inherit; font-size: 0.92rem; padding: 0.6rem 0.7rem;
+    border: 1.5px solid var(--line); border-radius: 9px; margin-bottom: 0.9rem;
+  }
+  .modal .m-actions { display: flex; gap: 0.6rem; justify-content: flex-end; flex-wrap: wrap; }
+  .origin-box {
+    background: #f0f2f8; border-radius: 8px; padding: 0.5rem 0.7rem; font-size: 0.85rem;
+    margin: 0.3rem 0 0.9rem; word-break: break-all;
+  }
+
+  /* 사진 원본 보기 */
+  .lightbox {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: none;
+    align-items: center; justify-content: center; z-index: 70; padding: 1rem;
+  }
+  .lightbox.show { display: flex; }
+  .lightbox img { max-width: 100%; max-height: 90vh; border-radius: 8px; }
+  .lightbox .close {
+    position: absolute; top: 1rem; right: 1rem; background: rgba(255,255,255,0.2); color: #fff;
+    border: none; width: 44px; height: 44px; border-radius: 50%; font-size: 1.4rem;
+  }
+
   @media (max-width: 480px) {
-    header h1 { font-size: 1.1rem; }
-    .card h3 { font-size: 1.05rem; }
+    header h1 { font-size: 1rem; }
+    .drive-btn span.label { display: none; }
+    .drive-btn { padding: 0.5rem; }
   }
 </style>
 </head>
@@ -196,10 +216,16 @@
   <div class="header-inner">
     <span class="logo" aria-hidden="true">📝</span>
     <h1>일상 기록장</h1>
+    <button class="drive-btn" id="driveBtn">
+      <span class="dot" aria-hidden="true"></span>
+      <span class="label" id="driveLabel">드라이브 연결</span>
+    </button>
   </div>
 </header>
 
 <main>
+  <div id="bannerArea"></div>
+
   <!-- 작성 폼 -->
   <section class="editor" aria-label="새 기록 작성">
     <div class="field">
@@ -211,11 +237,18 @@
       <textarea id="body" placeholder="오늘의 기록을 남겨 보세요"></textarea>
     </div>
     <div class="field">
+      <label>사진</label>
+      <label class="photo-add">
+        <span aria-hidden="true">📷</span> 사진 추가
+        <input type="file" id="photoInput" accept="image/*" multiple hidden />
+      </label>
+      <div class="thumbs" id="thumbs"></div>
+    </div>
+    <div class="field">
       <button class="btn btn-primary" id="saveBtn"><span aria-hidden="true">💾</span> 저장</button>
     </div>
   </section>
 
-  <!-- 목록 -->
   <div class="list-head">
     <h2>기록 목록</h2>
     <span class="count" id="count"></span>
@@ -225,132 +258,553 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<!-- 설정(Client ID) 모달 -->
+<div class="overlay" id="setupOverlay" role="dialog" aria-modal="true" aria-labelledby="setupTitle">
+  <div class="modal">
+    <h3 id="setupTitle">구글 드라이브 연동 설정</h3>
+    <p style="font-size:0.92rem;color:var(--ink-soft);margin-top:0;">
+      글과 사진을 <b>내 구글 드라이브</b>에 저장하려면, 구글에서 무료로 발급하는
+      <b>OAuth 클라이언트 ID</b>가 한 번 필요합니다. (비밀번호가 아니라 공개용 식별자라 안전합니다.)
+    </p>
+    <ol>
+      <li><a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Console</a>에 접속해 새 프로젝트를 만듭니다.</li>
+      <li><b>API 및 서비스 → 라이브러리</b>에서 <b>Google Drive API</b>를 검색해 <b>사용 설정</b>합니다.</li>
+      <li><b>API 및 서비스 → OAuth 동의 화면</b>을 <b>외부</b>로 만들고, 앱 이름·이메일을 입력한 뒤 <b>테스트 사용자</b>에 본인 구글 계정을 추가합니다.</li>
+      <li><b>사용자 인증 정보 → 사용자 인증 정보 만들기 → OAuth 클라이언트 ID → 웹 애플리케이션</b>을 선택합니다.</li>
+      <li><b>승인된 자바스크립트 원본</b>에 아래 주소를 그대로 추가합니다:
+        <div class="origin-box" id="originBox"></div>
+      </li>
+      <li>생성된 <b>클라이언트 ID</b>(<code>...apps.googleusercontent.com</code>)를 복사해 아래에 붙여넣고 저장하세요.</li>
+    </ol>
+    <input type="text" class="cid" id="cidInput" placeholder="여기에 클라이언트 ID 붙여넣기 (...apps.googleusercontent.com)" />
+    <div class="m-actions">
+      <button class="btn btn-ghost" id="setupCancel">닫기</button>
+      <button class="btn btn-primary" style="width:auto;" id="setupSave">저장하고 연결</button>
+    </div>
+  </div>
+</div>
+
+<!-- 사진 원본 보기 -->
+<div class="lightbox" id="lightbox">
+  <button class="close" id="lightboxClose" aria-label="닫기">✕</button>
+  <img id="lightboxImg" alt="사진 원본" />
+</div>
+
 <script>
 (function () {
   "use strict";
 
-  var STORE_KEY = "ilsang.notes.v1";
+  /* =======================================================
+     설정 & 저장소
+     ======================================================= */
+  // ┌─────────────────────────────────────────────────────────────┐
+  // │  앱 소유자 설정: 여기에 구글 OAuth 클라이언트 ID를 한 번만 넣어   │
+  // │  두면, 방문자는 아무 설정 없이 '구글 로그인'만 하면 각자 자기      │
+  // │  구글 드라이브에 저장됩니다. (비워두면 사용자가 직접 입력)         │
+  // └─────────────────────────────────────────────────────────────┘
+  var OWNER_CLIENT_ID = "255330405723-v0hdhjapm5aph1ht4eme11cmimn3o6kg.apps.googleusercontent.com";
 
-  var $title = document.getElementById("title");
-  var $body = document.getElementById("body");
-  var $saveBtn = document.getElementById("saveBtn");
-  var $cards = document.getElementById("cards");
-  var $count = document.getElementById("count");
-  var $toast = document.getElementById("toast");
+  var STORE_KEY = "ilsang.notes.v2";
+  var CID_KEY = "ilsang.googleClientId";
+  var CONNECTED_KEY = "ilsang.driveConnected";
+  var DRIVE_DATA_NAME = "일상기록장-data.json";
+  var DRIVE_FOLDER_NAME = "일상 기록장"; // 각자 드라이브에 이 폴더를 만들어 저장
+  // openid/email: 어느 계정에 저장되는지 표시용 · drive.file: 앱이 만든 파일만 접근
+  var SCOPE = "openid email https://www.googleapis.com/auth/drive.file";
 
-  // ---- 저장소 ----
-  function load() {
+  function $(id) { return document.getElementById(id); }
+
+  function loadLocal() {
     try {
       var arr = JSON.parse(localStorage.getItem(STORE_KEY) || "[]");
       return Array.isArray(arr) ? arr : [];
     } catch (e) { return []; }
   }
-  function save(list) {
-    try {
-      localStorage.setItem(STORE_KEY, JSON.stringify(list));
-      return true;
-    } catch (e) {
-      showToast("⚠️ 저장할 수 없습니다.");
-      return false;
-    }
+  function saveLocal(list) {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(list)); return true; }
+    catch (e) { showToast("⚠️ 기기 저장 공간이 부족합니다. 드라이브 연결을 권장합니다."); return false; }
   }
 
-  var notes = load();
+  var notes = loadLocal();
+  // 소유자가 심어둔 ID가 있으면 그것을 우선 사용(사용자는 입력 불필요)
+  var clientId = OWNER_CLIENT_ID || localStorage.getItem(CID_KEY) || "";
+  var ownerConfigured = !!OWNER_CLIENT_ID;
 
-  // ---- 유틸 ----
+  /* =======================================================
+     유틸
+     ======================================================= */
   function escapeHtml(s) {
     return String(s == null ? "" : s)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;")
       .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
-
+  function uid() { return "n" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function formatDate(ts) {
     var d = new Date(ts);
     if (isNaN(d.getTime())) return "";
-    var days = ["일", "월", "화", "수", "목", "금", "토"];
-    return d.getFullYear() + "년 " + (d.getMonth() + 1) + "월 " + d.getDate() +
+    var days = ["일","월","화","수","목","금","토"];
+    return d.getFullYear() + "년 " + (d.getMonth()+1) + "월 " + d.getDate() +
       "일 (" + days[d.getDay()] + ") " +
-      String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+      String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0");
   }
-
   var toastTimer;
   function showToast(msg) {
-    $toast.textContent = msg;
-    $toast.classList.add("show");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { $toast.classList.remove("show"); }, 2200);
+    var t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2600);
+  }
+  function fileToDataURL(file) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function(){ resolve(r.result); };
+      r.onerror = reject;
+      r.readAsDataURL(file);
+    });
+  }
+  function dataURLtoBase64(u) { return u.substring(u.indexOf(",") + 1); }
+  function dataURLmime(u) { var m = /^data:([^;]+)/.exec(u); return m ? m[1] : "image/jpeg"; }
+
+  /* =======================================================
+     구글 드라이브 연동
+     ======================================================= */
+  var tokenClient = null;
+  var accessToken = null;
+  var connected = false;
+  var driveDataFileId = null;
+  var driveFolderId = null;
+  var userEmail = "";
+  var photoUrlCache = {}; // fileId -> objectURL
+
+  function gisReady() { return typeof google !== "undefined" && google.accounts && google.accounts.oauth2; }
+
+  function initTokenClient() {
+    if (!clientId || !gisReady()) return false;
+    tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: clientId,
+      scope: SCOPE,
+      callback: function () {} // 요청 시점에 교체
+    });
+    return true;
   }
 
-  // ---- 렌더 ----
+  function requestToken(interactive) {
+    return new Promise(function (resolve, reject) {
+      if (!tokenClient && !initTokenClient()) { reject(new Error("no-client")); return; }
+      tokenClient.callback = function (resp) {
+        if (resp && resp.error) { reject(resp); return; }
+        accessToken = resp.access_token;
+        resolve(accessToken);
+      };
+      try {
+        tokenClient.requestAccessToken({ prompt: interactive ? "consent" : "" });
+      } catch (e) { reject(e); }
+    });
+  }
+
+  // 401 시 토큰 1회 갱신하는 fetch 래퍼
+  function driveFetch(url, opts, retried) {
+    opts = opts || {};
+    opts.headers = opts.headers || {};
+    opts.headers["Authorization"] = "Bearer " + accessToken;
+    return fetch(url, opts).then(function (res) {
+      if (res.status === 401 && !retried) {
+        return requestToken(false).then(function () { return driveFetch(url, opts, true); });
+      }
+      return res;
+    });
+  }
+
+  // 로그인한 구글 계정 이메일 확인 (저장 위치 표시용)
+  function ensureAccount() {
+    return driveFetch("https://www.googleapis.com/oauth2/v3/userinfo")
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (info) { if (info && info.email) userEmail = info.email; })
+      .catch(function () {});
+  }
+
+  // 드라이브에 "일상 기록장" 폴더를 찾거나 새로 만든다
+  function findOrCreateFolder() {
+    if (driveFolderId) return Promise.resolve(driveFolderId);
+    var q = encodeURIComponent(
+      "name='" + DRIVE_FOLDER_NAME + "' and mimeType='application/vnd.google-apps.folder' and trashed=false");
+    return driveFetch("https://www.googleapis.com/drive/v3/files?q=" + q + "&spaces=drive&fields=files(id,name)")
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j.files && j.files.length) { driveFolderId = j.files[0].id; return driveFolderId; }
+        return driveFetch("https://www.googleapis.com/drive/v3/files?fields=id", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: DRIVE_FOLDER_NAME, mimeType: "application/vnd.google-apps.folder" })
+        }).then(function (r) { return r.json(); })
+          .then(function (f) { driveFolderId = f.id; return driveFolderId; });
+      });
+  }
+
+  function findDataFile() {
+    var q = encodeURIComponent("name='" + DRIVE_DATA_NAME + "' and trashed=false");
+    return driveFetch("https://www.googleapis.com/drive/v3/files?q=" + q + "&spaces=drive&fields=files(id,name)")
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j.files && j.files.length) { driveDataFileId = j.files[0].id; return driveDataFileId; }
+        return null;
+      });
+  }
+
+  function uploadFile(name, mimeType, payload, isBase64, fileId) {
+    var boundary = "lifewriteboundary" + Math.random().toString(36).slice(2);
+    var delimiter = "\r\n--" + boundary + "\r\n";
+    var closeDelim = "\r\n--" + boundary + "--";
+    var metadata = fileId ? { name: name } : { name: name, mimeType: mimeType };
+    // 새로 만드는 파일은 "일상 기록장" 폴더 안에 저장
+    if (!fileId && driveFolderId) metadata.parents = [driveFolderId];
+    var body =
+      delimiter + "Content-Type: application/json; charset=UTF-8\r\n\r\n" +
+      JSON.stringify(metadata) +
+      delimiter + "Content-Type: " + mimeType + "\r\n" +
+      (isBase64 ? "Content-Transfer-Encoding: base64\r\n" : "") + "\r\n" +
+      payload + closeDelim;
+    var method = fileId ? "PATCH" : "POST";
+    var url = "https://www.googleapis.com/upload/drive/v3/files" +
+      (fileId ? "/" + fileId : "") + "?uploadType=multipart&fields=id";
+    return driveFetch(url, {
+      method: method,
+      headers: { "Content-Type": 'multipart/related; boundary="' + boundary + '"' },
+      body: body
+    }).then(function (r) { return r.json(); });
+  }
+
+  function saveDataToDrive() {
+    // notes 배열에서 사진의 임시 dataUrl 은 제외하고 fileId 만 저장
+    var slim = notes.map(function (n) {
+      return {
+        id: n.id, title: n.title, body: n.body,
+        createdAt: n.createdAt, updatedAt: n.updatedAt,
+        photos: (n.photos || []).filter(function (p) { return p.fileId; })
+          .map(function (p) { return { fileId: p.fileId, name: p.name, mime: p.mime }; })
+      };
+    });
+    var content = JSON.stringify({ version: 2, entries: slim });
+    var p = driveDataFileId
+      ? uploadFile(DRIVE_DATA_NAME, "application/json", content, false, driveDataFileId)
+      : uploadFile(DRIVE_DATA_NAME, "application/json", content, false, null)
+          .then(function (r) { if (r && r.id) driveDataFileId = r.id; return r; });
+    return p;
+  }
+
+  function loadDataFromDrive() {
+    if (!driveDataFileId) return Promise.resolve(null);
+    return driveFetch("https://www.googleapis.com/drive/v3/files/" + driveDataFileId + "?alt=media")
+      .then(function (r) { return r.json(); })
+      .then(function (j) { return (j && j.entries) ? j.entries : []; });
+  }
+
+  // 로컬 + 드라이브 병합 (id 기준, updatedAt 최신 우선)
+  function mergeNotes(local, remote) {
+    var map = {};
+    (remote || []).forEach(function (n) { map[n.id] = n; });
+    (local || []).forEach(function (n) {
+      if (!map[n.id] || (n.updatedAt || 0) > (map[n.id].updatedAt || 0)) map[n.id] = n;
+    });
+    var arr = Object.keys(map).map(function (k) { return map[k]; });
+    arr.sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
+    return arr;
+  }
+
+  function uploadPendingPhotos() {
+    // dataUrl 만 있고 fileId 없는 사진을 업로드
+    var jobs = [];
+    notes.forEach(function (n) {
+      (n.photos || []).forEach(function (p) {
+        if (!p.fileId && p.dataUrl) {
+          var b64 = dataURLtoBase64(p.dataUrl);
+          var mime = p.mime || dataURLmime(p.dataUrl);
+          jobs.push(
+            uploadFile(p.name || "photo.jpg", mime, b64, true, null).then(function (r) {
+              if (r && r.id) {
+                p.fileId = r.id;
+                photoUrlCache[r.id] = p.dataUrl; // 방금 올린 건 dataUrl 을 그대로 미리보기로 사용
+              }
+            })
+          );
+        }
+      });
+    });
+    return Promise.all(jobs);
+  }
+
+  function getPhotoURL(fileId) {
+    if (photoUrlCache[fileId]) return Promise.resolve(photoUrlCache[fileId]);
+    return driveFetch("https://www.googleapis.com/drive/v3/files/" + fileId + "?alt=media")
+      .then(function (r) { return r.blob(); })
+      .then(function (blob) {
+        var url = URL.createObjectURL(blob);
+        photoUrlCache[fileId] = url;
+        return url;
+      });
+  }
+
+  // 전체 동기화: 대기 사진 업로드 → 데이터 저장 → 다시 로드 병합
+  function syncAll() {
+    showToast("☁️ 드라이브 동기화 중…");
+    return ensureAccount()
+      .then(function () { updateDriveUI(); })
+      .then(findOrCreateFolder)
+      .then(findDataFile)
+      .then(loadDataFromDrive)
+      .then(function (remote) {
+        if (remote) { notes = mergeNotes(notes, remote); saveLocal(notes); render(); }
+      })
+      .then(uploadPendingPhotos)
+      .then(saveDataToDrive)
+      .then(function () {
+        saveLocal(notes); render();
+        showToast("✅ 드라이브에 저장되었습니다.");
+      })
+      .catch(function (e) {
+        console.error(e);
+        showToast("⚠️ 동기화 실패. 잠시 후 다시 시도해 주세요.");
+      });
+  }
+
+  function connectDrive() {
+    if (!clientId) { openSetup(); return; }
+    if (!gisReady()) { showToast("구글 로그인 스크립트 로딩 중… 잠시 후 다시 눌러 주세요."); return; }
+    requestToken(true)
+      .then(function () {
+        connected = true;
+        localStorage.setItem(CONNECTED_KEY, "1");
+        updateDriveUI();
+        return syncAll();
+      })
+      .catch(function (e) {
+        console.error(e);
+        showToast("구글 로그인이 취소되었거나 실패했습니다.");
+      });
+  }
+
+  function updateDriveUI() {
+    var btn = $("driveBtn"), label = $("driveLabel");
+    if (connected) {
+      btn.classList.add("connected");
+      label.textContent = userEmail ? "연결됨" : "드라이브 연결됨";
+    } else {
+      btn.classList.remove("connected");
+      // 소유자가 ID를 심어두면 사용자는 그냥 '구글 로그인'만
+      label.textContent = clientId ? "구글 로그인" : "드라이브 설정";
+    }
+    renderBanner();
+  }
+
+  /* =======================================================
+     배너 — "어디에 저장되는지"를 분명히 안내
+     ======================================================= */
+  function renderBanner() {
+    var area = $("bannerArea");
+    if (connected) {
+      area.innerHTML =
+        '<div class="banner info"><span class="b-icon">☁️</span><div>' +
+        (userEmail ? '<b>' + escapeHtml(userEmail) + '</b> 계정의 ' : '내 ') +
+        '구글 드라이브 <b>[내 드라이브 › ' + escapeHtml(DRIVE_FOLDER_NAME) + ']</b> 폴더에 ' +
+        '글과 사진이 저장됩니다.</div></div>';
+    } else if (!clientId) {
+      // 소유자가 아직 ID를 안 넣었고, 사용자도 입력 안 한 상태
+      area.innerHTML =
+        '<div class="banner setup"><span class="b-icon">☁️</span><div>' +
+        '사진과 글을 <b>구글 드라이브</b>에 저장하려면 처음 한 번 설정이 필요합니다. ' +
+        '<button class="link" id="bannerSetup">설정 방법 보기</button><br>' +
+        '<span style="font-size:0.85rem;">설정 전에도 이 기기에는 저장되며, 사진도 첨부할 수 있어요.</span>' +
+        '</div></div>';
+      var bs = $("bannerSetup"); if (bs) bs.addEventListener("click", openSetup);
+    } else {
+      // ID는 준비됨 → 로그인만 하면 각자 자기 드라이브에 저장
+      area.innerHTML =
+        '<div class="banner info"><span class="b-icon">🔌</span><div>' +
+        '오른쪽 위 <b>구글 로그인</b>을 누르면, <b>로그인한 본인 계정의 구글 드라이브</b>에 ' +
+        '글·사진이 저장됩니다. (별도 링크 입력 불필요) 로그인 전에는 이 기기에만 저장돼요.' +
+        '</div></div>';
+    }
+  }
+
+  /* =======================================================
+     작성 폼 (사진 첨부)
+     ======================================================= */
+  var pendingPhotos = []; // { dataUrl, name, mime }
+
+  $("photoInput").addEventListener("change", function (e) {
+    var files = Array.prototype.slice.call(e.target.files || []);
+    var tasks = files.map(function (f) {
+      return fileToDataURL(f).then(function (url) {
+        pendingPhotos.push({ dataUrl: url, name: f.name, mime: f.type || dataURLmime(url) });
+      });
+    });
+    Promise.all(tasks).then(renderThumbs);
+    e.target.value = "";
+  });
+
+  function renderThumbs() {
+    var box = $("thumbs"); box.innerHTML = "";
+    pendingPhotos.forEach(function (p, i) {
+      var d = document.createElement("div"); d.className = "thumb";
+      d.innerHTML = '<img src="' + p.dataUrl + '" alt="첨부 사진" />' +
+        '<button class="rm" type="button" aria-label="사진 제거">✕</button>';
+      d.querySelector(".rm").addEventListener("click", function () {
+        pendingPhotos.splice(i, 1); renderThumbs();
+      });
+      box.appendChild(d);
+    });
+  }
+
+  function addNote() {
+    var title = $("title").value.trim();
+    var body = $("body").value.trim();
+    if (!title && !body && !pendingPhotos.length) {
+      showToast("제목·내용·사진 중 하나는 입력해 주세요."); $("title").focus(); return;
+    }
+    var now = Date.now();
+    var entry = {
+      id: uid(), title: title || "(제목 없음)", body: body,
+      createdAt: now, updatedAt: now,
+      photos: pendingPhotos.map(function (p) { return { dataUrl: p.dataUrl, name: p.name, mime: p.mime }; })
+    };
+    notes.unshift(entry);
+    saveLocal(notes);
+    // 초기화
+    $("title").value = ""; $("body").value = ""; pendingPhotos = []; renderThumbs();
+    render();
+    if (connected) {
+      syncAll();
+    } else {
+      showToast(clientId ? "💾 기기에 저장됨 (드라이브 연결 시 업로드)" : "💾 저장했습니다.");
+    }
+    $("title").focus();
+  }
+
+  $("saveBtn").addEventListener("click", addNote);
+  $("title").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); $("body").focus(); }
+  });
+
+  /* =======================================================
+     목록 렌더
+     ======================================================= */
   function render() {
-    $count.textContent = notes.length ? notes.length + "개" : "";
-    $cards.innerHTML = "";
+    $("count").textContent = notes.length ? notes.length + "개" : "";
+    var wrap = $("cards"); wrap.innerHTML = "";
 
     if (!notes.length) {
-      $cards.innerHTML =
-        '<div class="empty">' +
-          '<div class="icon" aria-hidden="true">🗒️</div>' +
-          '<p>아직 기록이 없어요.<br>위에서 첫 기록을 남겨 보세요.</p>' +
-        '</div>';
+      wrap.innerHTML = '<div class="empty"><div class="icon">🗒️</div>' +
+        '<p>아직 기록이 없어요.<br>위에서 첫 기록을 남겨 보세요.</p></div>';
       return;
     }
 
     notes.forEach(function (n) {
-      var card = document.createElement("article");
-      card.className = "card";
+      var card = document.createElement("article"); card.className = "card";
+      var photos = n.photos || [];
+      var synced = photos.every(function (p) { return p.fileId; }) && (!connected || n._synced !== false);
+      var badge = connected
+        ? (photos.some(function (p) { return !p.fileId; })
+            ? '<span class="sync-badge local">동기화 대기</span>'
+            : '<span class="sync-badge synced">드라이브 저장됨</span>')
+        : (clientId ? '<span class="sync-badge local">이 기기</span>' : '');
+
       card.innerHTML =
-        '<div class="card-top">' +
-          '<h3>' + escapeHtml(n.title) + '</h3>' +
-          '<button class="btn-del" type="button" aria-label="삭제">삭제</button>' +
-        '</div>' +
+        '<div class="card-top"><h3>' + escapeHtml(n.title) + '</h3>' +
+        '<button class="btn-del" type="button">삭제</button></div>' +
         (n.body ? '<p class="body">' + escapeHtml(n.body) + '</p>' : '') +
-        '<div class="date">' + formatDate(n.createdAt) + '</div>';
-      card.querySelector(".btn-del").addEventListener("click", function () {
-        remove(n.id);
-      });
-      $cards.appendChild(card);
+        (photos.length ? '<div class="card-photos"></div>' : '') +
+        '<div class="foot"><span class="date">' + formatDate(n.createdAt) + '</span>' + badge + '</div>';
+
+      card.querySelector(".btn-del").addEventListener("click", function () { removeNote(n.id); });
+
+      if (photos.length) {
+        var pc = card.querySelector(".card-photos");
+        photos.forEach(function (p) {
+          if (p.dataUrl) {
+            addPhotoImg(pc, p.dataUrl);
+          } else if (p.fileId) {
+            var ph = document.createElement("div"); ph.className = "loading"; ph.textContent = "사진…";
+            pc.appendChild(ph);
+            getPhotoURL(p.fileId).then(function (url) {
+              var img = document.createElement("img"); img.src = url; img.alt = "사진";
+              img.addEventListener("click", function () { openLightbox(url); });
+              pc.replaceChild(img, ph);
+            }).catch(function () { ph.textContent = "불러오기 실패"; });
+          }
+        });
+      }
+      wrap.appendChild(card);
     });
   }
 
-  // ---- 동작 ----
-  function add() {
-    var title = $title.value.trim();
-    var body = $body.value.trim();
-    if (!title && !body) {
-      showToast("제목이나 내용을 입력해 주세요.");
-      $title.focus();
-      return;
-    }
-    notes.unshift({
-      id: "n" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-      title: title || "(제목 없음)",
-      body: body,
-      createdAt: Date.now()
-    });
-    if (save(notes)) {
-      $title.value = "";
-      $body.value = "";
-      render();
-      showToast("💾 저장했습니다.");
-      $title.focus();
-    }
+  function addPhotoImg(container, url) {
+    var img = document.createElement("img"); img.src = url; img.alt = "사진";
+    img.addEventListener("click", function () { openLightbox(url); });
+    container.appendChild(img);
   }
 
-  function remove(id) {
+  function removeNote(id) {
     if (!confirm("이 기록을 삭제할까요?")) return;
     notes = notes.filter(function (n) { return n.id !== id; });
-    save(notes);
-    render();
-    showToast("🗑️ 삭제했습니다.");
+    saveLocal(notes); render();
+    if (connected) { saveDataToDrive().then(function(){ showToast("🗑️ 삭제(드라이브 반영)했습니다."); }); }
+    else { showToast("🗑️ 삭제했습니다."); }
   }
 
-  $saveBtn.addEventListener("click", add);
-  // 제목 칸에서 Enter 로 저장
-  $title.addEventListener("keydown", function (e) {
-    if (e.key === "Enter") { e.preventDefault(); add(); }
+  /* =======================================================
+     라이트박스
+     ======================================================= */
+  function openLightbox(url) { $("lightboxImg").src = url; $("lightbox").classList.add("show"); }
+  function closeLightbox() { $("lightbox").classList.remove("show"); $("lightboxImg").src = ""; }
+  $("lightboxClose").addEventListener("click", closeLightbox);
+  $("lightbox").addEventListener("click", function (e) { if (e.target === $("lightbox")) closeLightbox(); });
+
+  /* =======================================================
+     설정 모달
+     ======================================================= */
+  function openSetup() {
+    $("originBox").textContent = window.location.origin;
+    $("cidInput").value = clientId;
+    $("setupOverlay").classList.add("show");
+  }
+  function closeSetup() { $("setupOverlay").classList.remove("show"); }
+  $("driveBtn").addEventListener("click", function () {
+    if (connected) { showToast("이미 드라이브에 연결되어 있습니다."); return; }
+    if (!clientId) openSetup(); else connectDrive();
+  });
+  $("setupCancel").addEventListener("click", closeSetup);
+  $("setupSave").addEventListener("click", function () {
+    var v = $("cidInput").value.trim();
+    if (!v) { showToast("클라이언트 ID를 입력해 주세요."); return; }
+    clientId = v; localStorage.setItem(CID_KEY, v);
+    tokenClient = null; // 새 ID로 재초기화
+    closeSetup(); updateDriveUI();
+    connectDrive();
   });
 
-  render();
+  /* =======================================================
+     초기화
+     ======================================================= */
+  function init() {
+    render();
+    updateDriveUI();
+    renderBanner();
+    // 이전에 연결한 적 있으면 자동 재연결 시도 (조용히)
+    if (clientId && localStorage.getItem(CONNECTED_KEY) === "1") {
+      var tries = 0;
+      var timer = setInterval(function () {
+        tries++;
+        if (gisReady()) {
+          clearInterval(timer);
+          if (initTokenClient()) {
+            requestToken(false).then(function () {
+              connected = true; updateDriveUI(); syncAll();
+            }).catch(function () { /* 사용자가 버튼으로 연결하도록 둠 */ });
+          }
+        } else if (tries > 20) { clearInterval(timer); }
+      }, 250);
+    }
+  }
+
+  init();
 })();
 </script>
 </body>
